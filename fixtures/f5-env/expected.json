@@ -1,0 +1,14 @@
+{
+  "src/flag.test.js": {
+    "inputs": ["src/flag.test.js", "src/flags.js"],
+    "envKeys": ["FEATURE_FLAG"]
+  },
+  "src/secret.test.js": {
+    "inputs": ["src/secret.test.js"],
+    "envKeys": ["API_TOKEN"],
+    "taints": ["secret-env"]
+  },
+  "src/self-set.test.js": {
+    "inputs": ["src/self-set.test.js"]
+  }
+}

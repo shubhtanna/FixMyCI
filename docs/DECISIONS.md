@@ -37,3 +37,31 @@ The plan wants a full Orange run of 2.5–3.5 minutes, with 2–4 seconds per te
 ## D7. Add-ons override v2 (2026-12-19)
 
 The owner's add-ons are saved verbatim in `docs/PLAN-ADDONS.md`, with a map from each item to a phase. Where they conflict with PLAN.md, the add-ons win. The visible consequences: the default mode is `shadow`; enforcing is the one-line `mode: enforce` (v2 called it `auto`); `test-command` becomes optional; env values are hashed; and the cache uses one rolling baseline per environment.
+
+## D8. SPIKE R1: how the recorder captures each test file's inputs (2026-12-19)
+
+**Question:** what is the most reliable way to capture every file each test file depends on, under Jest with ts-jest or Babel?
+
+**Decision:** candidate 1 from the plan, built only on documented interfaces: a custom `testEnvironment` plus a Node preload. Candidates 2 (V8 coverage) and 3 (Jest coverage) were not needed, because candidate 1 met the decision rule on F1–F6.
+
+- **Preload** (`node --require`, set through `NODE_OPTIONS` so Jest's workers inherit it). It patches, in the real Node realm, before Jest loads:
+  - `node:vm` `compileFunction`, `Script` and `SourceTextModule`. Every module Jest runs is compiled here under its own filename. This is the module-load record.
+  - `fs` read, open and readdir functions (sync, callback and promises). These cover fixtures, JSON, snapshots and directory listings.
+  - `child_process`, `worker_threads.Worker`, `net.Socket#connect`, `dgram`, plus Node's documented `net.client.socket` diagnostics channel as a backstop. These produce taint.
+- **Environment:** `packages/jest-recorder/src/environment.ts` extends the project's own environment, named in `CI_ONCE_BASE_ENV`. It marks the start and end of each test file and wraps the test's `process.env` in a recording proxy.
+
+**What the spike found, and the fixes:**
+
+1. _File reads alone miss modules._ ts-jest reads each dependency while compiling and puts the source into Jest's shared `cacheFS`, so Jest never reads it again. In F1 the trace showed `a.ts` read only by `TsCompiler.readFile`. Module loads are therefore recorded at `vm` compile time, which every executed module passes through whatever supplied its source.
+2. _Transformer reads over-attribute._ ts-jest's type checker reads every file in the program while handling the first test file, so `d.test.ts` "depended" on `a.ts`. Reads whose stack contains a transformer (`ts-jest`, `typescript`, `babel-jest`, `@babel/*`, `@swc/*`, `esbuild`) and no project code are not inputs. Type-only dependencies, which those reads stood for, are added back by static import widening (`packages/core/src/imports.ts`). Over-approximating there is safe.
+3. _Jest's own setup reads about 70 env keys_ (CI detection, colour support). One of them, `bamboo_planKey`, matched the secret pattern and tainted every file. An env read counts only if project code is on the stack. After 200 machinery-only reads of one key, the key is counted anyway, to stay conservative.
+4. _Outside-root reads by Jest's tooling_ (`/usr/bin/ldd` for libc detection) tainted the first file in each worker. An outside-root read taints only if project code is on the stack. Limitation: a dependency that reads an outside file asynchronously, with no project frame on the stack, is not caught. See LIMITATIONS.
+5. _Built-in `fetch` to port 9 never connects:_ port 9 is on the fetch spec's blocked-port list ("bad port"). The F6 fixture now uses an unblocked closed port. A connection to a port that a server in the same process is listening on (supertest style) does not taint.
+
+**Result on F1–F6:** recorded inputs plus widening equal the hand-written expected sets exactly. Env keys and taint kinds also match. The suite is `npm run test:fixtures`, 23 checks.
+
+**Sources:**
+
+- Jest configuration docs (`testEnvironment`, custom environments, `runtime`), read from `docs/Configuration.md` in the `jestjs/jest` repo on 2026-12-19 (jestjs.io is not reachable from the build environment).
+- Jest 30.5.2 source in `node_modules` (`jest-runtime` `compile()` uses `vm.compileFunction`; `FileCache` and `TransformCache`).
+- Node's documented built-in diagnostics channels (`net.client.socket`), confirmed by a local probe on Node 22.23.5.

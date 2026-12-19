@@ -1,5 +1,5 @@
-import { useStore } from "../../test-support/suite";
 import { pickProduct } from "../../test-support/seed";
+import { useStore } from "../../test-support/suite";
 import { addLine, createOrder, removeLine } from "./order";
 
 const store = useStore(102);

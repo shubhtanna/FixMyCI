@@ -2,8 +2,17 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["packages/*/test/**/*.test.ts", "src/**/*.test.ts"],
+    include: ["packages/*/test/**/*.test.{ts,mts}", "src/**/*.test.ts"],
     // Fixtures and the demo app carry their own Jest suites; vitest must not pick them up.
-    exclude: ["**/node_modules/**", "fixtures/**", "demo/**", "dist/**"],
+    // The fixture harness spawns Jest and runs with `npm run test:fixtures`.
+    exclude: [
+      "**/node_modules/**",
+      "fixtures/**",
+      "demo/**",
+      "dist/**",
+      "**/*.fixtures.test.*",
+      "**/fixtures.test.mts",
+      "**/*.measure.test.*",
+    ],
   },
 });

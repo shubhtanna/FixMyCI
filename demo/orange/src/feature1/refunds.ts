@@ -1,6 +1,6 @@
 import { allocate } from "../shared/money";
 import { requirePositiveInt } from "../shared/validate";
-import { type Order, lineTotal } from "./order";
+import { lineTotal, type Order } from "./order";
 
 export function refundable(order: Order): boolean {
   return order.status === "paid" || order.status === "delivered";

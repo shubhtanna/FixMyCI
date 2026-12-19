@@ -1,0 +1,12 @@
+{
+  "name": "ci-once-fixtures",
+  "private": true,
+  "description": "Tiny Jest projects with hand-written expected inputs and selections. They share these dependencies.",
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
+  }
+}

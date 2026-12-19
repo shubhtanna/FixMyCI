@@ -1,5 +1,5 @@
 import { formatMoney } from "../shared/money";
-import { type Order, lineTotal, subtotal } from "./order";
+import { lineTotal, type Order, subtotal } from "./order";
 
 export function renderInvoice(
   order: Order,

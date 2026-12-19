@@ -9,17 +9,32 @@
     "node": ">=20"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/jest-recorder/tsconfig.json",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "build:recorder": "tsc -p packages/jest-recorder/tsconfig.json",
+    "test:fixtures": "npm run build:recorder && vitest run -c vitest.fixtures.config.ts",
+    "measure:overhead": "npm run build:recorder && vitest run -c vitest.measure.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^22.20.8",
+    "@types/picomatch": "^4.0.3",
+    "@vercel/ncc": "^0.45.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@actions/artifact": "^6.3.1",
+    "@actions/cache": "^6.3.0",
+    "@actions/core": "^3.0.1",
+    "@actions/exec": "^3.0.0",
+    "@actions/github": "^9.1.1",
+    "fast-glob": "^3.3.3",
+    "picomatch": "^4.0.7",
+    "zod": "^4.6.7"
   }
 }

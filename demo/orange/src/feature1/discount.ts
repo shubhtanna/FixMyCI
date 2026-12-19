@@ -1,5 +1,5 @@
 import { percentOf } from "../shared/money";
-import { type Order, itemCount, subtotal } from "./order";
+import { itemCount, type Order, subtotal } from "./order";
 
 export type Discount =
   | { kind: "percent"; percent: number }

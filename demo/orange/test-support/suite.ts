@@ -1,4 +1,4 @@
-import { seedStore, type Store } from "./seed";
+import { type Store, seedStore } from "./seed";
 
 /** Seeds a fresh store before the file's tests run and returns a getter for it. */
 export function useStore(seed = 1): () => Store {

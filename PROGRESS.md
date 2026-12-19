@@ -48,3 +48,23 @@ The hard-to-track inputs: one snapshot (`feature1/invoice.snapshot.test.ts`), on
 **Exit check:** passes. `npm test` passes in 2 m 49 s, within the 2.5–3.5 minute target, with 2.6–3.1 s per file. The layout and shared-helper use match the plan. Timing on GitHub-hosted runners will be recorded in Phase 6.
 
 **Also this phase:** the owner sent add-ons, saved in `docs/PLAN-ADDONS.md` (D7).
+
+## Phase 2: SPIKE R1 and the recorder (2026-12-19)
+
+**Built:** `packages/jest-recorder`, made of a preload (`node --require`), a wrapper test environment, and pure classifiers with unit tests. Also `packages/core/src/imports.ts` (static import widening, 9 unit tests) and fixtures F1–F6, each with a hand-written `expected.json`. The decision and evidence are in DECISIONS D8.
+
+**Commands**
+
+```
+npm run test:fixtures      # builds the recorder, runs F1–F6 through it, compares with expected.json
+npm run measure:overhead   # full Orange suite, plain and recorded
+```
+
+**Exit checks**
+
+- F1–F6 recorded input sets plus widening equal the expected sets exactly: **23 of 23 checks pass**. Covered: static chain, re-export, side-effect import, type-only import (via widening), dynamic `import()`, `require(variable)`, `fs` sync and promise reads, `require` of JSON, a directory listing, a snapshot, env reads including a key the test set itself, and taint for a child process, a worker thread and an outbound connection, with no taint for a server the test owns.
+- Taint flags are correct for F6, and for F5's `API_TOKEN` (secret-like key, add-on A2).
+- Overhead on the full Orange suite (60 files): plain 178.8 s, recorded 168.3 s, ratio 0.94. That is within noise: the plain run overlapped a dependency install in the same container. Well under the plan's 3× limit; 0 files tainted.
+- Orange spot checks: `tax.rates.test.ts` records `__fixtures__/tax-rates.json`; `limits.env.test.ts` records env key `CART_MAX_ITEMS`; `invoice.snapshot.test.ts` records its `.snap`; `profile.create.test.ts` does not load `src/shared/*`.
+
+**Open:** these findings go in LIMITATIONS: an async outside-root read by a dependency with no project frame on the stack is not caught (D8 item 4), and the transformer allow-list must grow for other transformers.

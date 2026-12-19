@@ -1,4 +1,4 @@
-import { type Order, itemCount, subtotal } from "./order";
+import { itemCount, type Order, subtotal } from "./order";
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 5000;
 

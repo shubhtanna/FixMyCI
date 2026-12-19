@@ -1,0 +1,8 @@
+{
+  "src/greet.test.js": {
+    "inputs": ["src/__snapshots__/greet.test.js.snap", "src/greet.js", "src/greet.test.js"]
+  },
+  "src/plain.test.js": {
+    "inputs": ["src/plain.test.js"]
+  }
+}

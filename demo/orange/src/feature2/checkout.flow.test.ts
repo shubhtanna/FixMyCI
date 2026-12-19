@@ -1,5 +1,5 @@
-import { useStore } from "../../test-support/suite";
 import { pickProduct } from "../../test-support/seed";
+import { useStore } from "../../test-support/suite";
 import { addItem, emptyCart, setQuantity } from "./cart";
 import { applyCoupon, couponDiscount } from "./coupons";
 import { reserve } from "./inventory";

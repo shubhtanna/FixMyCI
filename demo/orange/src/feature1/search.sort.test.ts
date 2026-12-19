@@ -1,7 +1,6 @@
 import { useStore } from "../../test-support/suite";
-import { addLine, createOrder } from "./order";
+import { addLine, createOrder, subtotal } from "./order";
 import { sortByTotal } from "./search";
-import { subtotal } from "./order";
 
 useStore(122);
 
