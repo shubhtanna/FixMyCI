@@ -1,0 +1,133 @@
+{
+  "project": "CI ONCE — product video",
+  "version": "2.0 (2026-12-19)",
+  "purpose": "Hook developers in the first 5 seconds with a pain they feel every day (waiting on CI that reruns every test), show CI ONCE fixing it, show that installing it is ONE command and then it works on every push with nothing to maintain, prove it is safe, end on the install command.",
+  "audience": "Software engineers and engineering leads who use GitHub Actions and Jest; hackathon and product judges.",
+  "core_message": "Your cost: one command, once. Your saving: on every push after that. CI ONCE runs only the tests your change can affect and reuses proven results for the rest, with proof.",
+  "runtime_seconds": 110,
+  "aspect_ratio": "16:9",
+  "resolution": "1920x1080",
+  "global_style": {
+    "look": "Clean, modern developer-tool aesthetic. Dark UI surfaces, crisp monospace code and terminal text, simple stylized developer figures. Motion graphics, not stock footage.",
+    "palette": {
+      "background": "#0D1117 (near-black)",
+      "brand_accent": "#F28C28 (orange, the CI ONCE colour)",
+      "success": "#2EA043 (green)",
+      "failure_and_waste": "#D73A49 (red)",
+      "text": "#E6EDF3 (off-white)"
+    },
+    "typography": "Bold geometric sans-serif for headlines; monospace for code, numbers and terminal text.",
+    "comparison_language": "Every 'without vs with' moment is a split screen: LEFT = 'Without CI ONCE' in cold grey/red, RIGHT = 'With CI ONCE' in warm orange/green, always on the same sides.",
+    "voiceover": "Confident, friendly engineer voice. Short sentences. No hype words.",
+    "captions": "Burned-in captions for all voiceover (many viewers watch muted)."
+  },
+  "claims_guardrails": {
+    "rule": "Only say what was measured and logged in PROGRESS.md. Label estimates as estimates. Never claim 'first' or 'only' (Bazel, Nx, Datadog, Trunk and others exist).",
+    "measured_facts_allowed": [
+      "Local trial on the 60-file Orange demo app (PROGRESS.md, v1-ready): a full run took 87.9 s; a pull request changing src/feature2/coupons.ts ran 8 of 60 test files, reused 52, in 11.2 s, escapes 0; a breaking change in the same file failed the job.",
+      "Receipt from that trial: '8 of 60 test files run · 52 reused · 40 of 296 tests run', 'Escapes: 0 (3 reused files re-run as a check)'.",
+      "Mutation audit (PROGRESS.md, Phase 8 and v1-ready rerun): 61 deliberate bugs, 475 failing tests caught, 0 misses; 88.0% of test files reused on average across 31 harmless changes."
+    ],
+    "estimates_must_be_labelled": [
+      "Roughly 25–45% less test time on test-heavy repos: shown only as an estimate.",
+      "Trial timings are from one machine on the demo app; say 'measured on our demo app'."
+    ],
+    "release_dependency": "Scenes 5, 6 and 10 show `gh extension install shubhtanna/gh-ci-once` and `@v1`. Those only work after the v1 release and the gh-ci-once repo exist (gates G3 and repo creation). Do not publish the video before then."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "name": "Hook — you changed one line",
+      "time": "0:00–0:07",
+      "visual_prompt": "A pull request card: 'Update discount label', 1 file changed, +1 −1. A yellow 'Checks running…' spinner with a timer ticking up. Headline fades in.",
+      "on_screen_text": "You changed ONE line.",
+      "voiceover": "You changed one line. So why are you waiting for every test in the repo?"
+    },
+    {
+      "id": 2,
+      "name": "The problem — CI reruns everything",
+      "time": "0:07–0:18",
+      "visual_prompt": "A CI log scrolling fast: PASS lines for every feature, none related to the change. Counters: test files 0 → 60 / 60, billed minutes climbing in red.",
+      "on_screen_text": ["Every push → the whole test suite", "Most of those tests didn't touch your change"],
+      "voiceover": "Most pipelines rerun the whole test suite on every push. Most of those tests never touched your change. You pay in minutes, money and focus."
+    },
+    {
+      "id": 3,
+      "name": "Without vs with — measured",
+      "time": "0:18–0:30",
+      "visual_prompt": "Split screen of the same developer. LEFT 'Without CI ONCE': all 60 test files running, 1 min 28 s. RIGHT 'With CI ONCE': 8 of 60 run, 52 reused with proof, done in 11 s, green check, developer smiles.",
+      "on_screen_text": ["Without: 60 of 60 files · 1 m 28 s", "With: 8 of 60 run · 52 reused · 11 s", "Measured on our 60-file Jest demo app"],
+      "voiceover": "With CI ONCE, the same change ran eight test files instead of sixty. Eleven seconds instead of almost ninety. The other fifty-two were reused, with proof."
+    },
+    {
+      "id": 4,
+      "name": "How it works — inputs, not guesses",
+      "time": "0:30–0:42",
+      "visual_prompt": "A test file in the centre with lines out to everything it touched: source modules, a JSON fixture, a snapshot, env keys, Node and Jest versions, each with 'sha256 ✓'. Then one source file turns red: 'changed → RUN'.",
+      "on_screen_text": ["inputs identical + passed → REUSE", "inputs changed → RUN"],
+      "voiceover": "On a trusted run it records exactly what each test file touched. Code, fixtures, snapshots, environment. If every input is byte for byte the same, the old pass still holds. If anything changed, it runs."
+    },
+    {
+      "id": 5,
+      "name": "Install — one command",
+      "time": "0:42–0:56",
+      "visual_prompt": "A terminal. Typed: `gh extension install shubhtanna/gh-ci-once`, then `gh ci-once init --pr`. Output: 'replaced `npm test`' and 'Pull request opened'. Below, the workflow diff: `- run: npm test` becomes `- uses: shubhtanna/FixMyCI@v1`.",
+      "on_screen_text": ["gh ci-once init --pr", "No account. No API key. No config file."],
+      "voiceover": "Installing it is one command. It finds your test step, swaps in CI ONCE and opens a pull request. No account, no API key, no config file."
+    },
+    {
+      "id": 6,
+      "name": "Every repo, every push — nothing to maintain",
+      "time": "0:56–1:08",
+      "visual_prompt": "Terminal: `gh ci-once init --all` lists repos one by one with 'pull request opened' or 'skipped: no Jest'. Then three icons in a row: 'every push', 'every pull request', 'updates via @v1'.",
+      "on_screen_text": ["gh ci-once init --all", "Install once. It runs on every push. Nothing to maintain."],
+      "voiceover": "Got more repos? One command covers all of them. After that you never think about it again. It runs on every push and every pull request, and updates itself through the v1 tag."
+    },
+    {
+      "id": 7,
+      "name": "Safe start — shadow mode and the receipt",
+      "time": "1:08–1:20",
+      "visual_prompt": "The job summary receipt, rows fading in: 'CI ONCE ✓ 8 of 60 test files run · 52 reused · 40 of 296 tests run', 'Escapes: 0 (3 reused files re-run as a check)', 'Proof: download the ci-once-proof artifact'. Then a one-line diff: `with: { mode: enforce }`.",
+      "on_screen_text": ["Shadow mode first: your CI result doesn't change", "0 escapes? Flip one line: mode: enforce"],
+      "voiceover": "It starts in shadow mode, so nothing changes until you trust it. Every run leaves a receipt and proof for every reuse. When it shows zero escapes, flip one line to enforce."
+    },
+    {
+      "id": 8,
+      "name": "Proof of safety",
+      "time": "1:20–1:32",
+      "visual_prompt": "Big numbers, one by one: 61 bugs injected on purpose, 475 failing tests caught, 0 misses (green, larger), 88.0% of test files reused on harmless changes.",
+      "on_screen_text": ["61 bugs injected", "475 failing tests caught", "0 misses", "88.0% reused on harmless changes"],
+      "voiceover": "We broke our demo app sixty-one times on purpose. Four hundred seventy-five failing tests were caught. Zero were hidden by a reuse."
+    },
+    {
+      "id": 9,
+      "name": "Fail-safe",
+      "time": "1:32–1:40",
+      "visual_prompt": "An orange shield with a green check. 'Unsure, unsupported or an error → your full test command'. 'fell-back = true, with the reason'.",
+      "on_screen_text": "The worst case is today's speed.",
+      "voiceover": "If it's ever unsure, it runs your full suite and tells you why. The worst case is the speed you have today."
+    },
+    {
+      "id": 10,
+      "name": "Call to action",
+      "time": "1:40–1:50",
+      "visual_prompt": "The CI ONCE wordmark in orange, the tagline, the install command in a terminal card, and a small two-column line: 'Your cost: one command, once' vs 'Your saving: every push after'.",
+      "on_screen_text": [
+        "CI ONCE",
+        "Run what changed. Reuse the rest, with proof.",
+        "gh ci-once init --pr",
+        "Your cost: one command, once  ·  Your saving: every push after",
+        "Expected 25–45% less test time on test-heavy repos (estimate)."
+      ],
+      "voiceover": "CI ONCE. One command, once. Faster CI on every push after that."
+    }
+  ],
+  "deliverables": {
+    "thumbnail_prompt": "Split image: left a tired developer under a red '60/60 tests · 1m28s' bar, right the same developer smiling with a green check and '8/60 run · 11s'. Orange headline 'One command. Faster CI forever after.' Dark background.",
+    "title_options": [
+      "CI ONCE: one command, and CI stops rerunning tests your change can't affect",
+      "Install once, save on every push: only the Jest tests that matter"
+    ],
+    "description": "CI ONCE is a GitHub Action that runs only the Jest test files a change can affect and reuses earlier passing results for the rest, with a proof receipt for every reuse. Install in one command with `gh ci-once init --pr`, or in every repo with `--all`. It starts in shadow mode, so you see your own numbers before anything changes."
+  }
+}
