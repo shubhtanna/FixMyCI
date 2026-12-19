@@ -36,7 +36,20 @@ The audit itself is the check: each mutation's shadow run does a full Jest run, 
 
 ## Results
 
-See `e2e/results/mutation-audit.md` (full run) and the progress log. Smoke run with the runner (3 items): f1-discount-best 3 failing tests, 55 files would be reused, 0 misses; json-de-standard 1 failing test, 58 would be reused, 0 misses; a new doc file: 59 of 60 would be reused.
+Full audit, 2026-12-19 10:26–10:37 UTC, Node 22.23.5, shared 4-core container (timings not meaningful), runner `runOnce` in shadow mode + `LocalFolderStore`. Details: `e2e/results/mutation-audit.md` / `.json`.
+
+| Measure                                                | Result                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| Breaking mutations                                     | 61, every one fails at least one test                               |
+| Failing tests caught (sum over mutations)              | 475                                                                 |
+| **Misses**                                             | **0** (and the runner's own `escapes` count is 0 on every mutation) |
+| Shadow runs that fell back                             | 0                                                                   |
+| Harmless changes                                       | 31, 0 failing tests                                                 |
+| Average share of test files reused on harmless changes | 88.0% (range 16–59 of 60 per change)                                |
+
+History: the first full run (10:11–10:25) had 0 misses too, but mutation `sh-sku-pattern` (`[A-Z]{3}` → `[A-Z]{2,3}`) broke no test, so the audit failed its own "every mutation breaks something" check. It was replaced by `[A-Za-z]{3}` (lowercase accepted), which fails `validate.sku.test.ts`, and the whole audit was rerun. No recorder or selector miss was found.
+
+Why harmless reuse is not 100%: a comment in a shared helper changes bytes that many test files load, so they rerun (`validate.ts`: 16 of 60 reused; `money.ts`: 27 of 60); this is by design (content, not semantics). Docs and new non-module files keep 59 of 60 (one file always runs; most likely the skipped `geo.network.test.ts`, which has no passing record; not checked).
 
 Numbers for the README must be copied into PROGRESS.md (Phase 8 entry) by the coordinator first; the README keeps `TODO(number)` until then.
 

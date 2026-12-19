@@ -102,3 +102,37 @@ Built against the shared contract (`packages/core/src/contract.ts`). Each agent'
 - Local integration (`npm run test:integration`): first push gave a full recorded run, "would reuse 0 of 60, escapes 0", and a baseline saved. A corrupt baseline then gave a full run with the correct job result. The runner now also reports `fell-back=true` for that case.
 
 **After integration:** `npm run check` passes: typecheck, lint, format, and 172 unit tests with 1 skipped (the opt-in integration test).
+
+## Phase 8: proof of safety, the mutation audit (2026-12-19)
+
+**Built by a sub-agent:** `e2e/mutations.ts` (61 breaking mutations, 31 harmless changes) and `e2e/mutation-audit.ts`, run with `npm run audit:mutations`. Results are in `e2e/results/mutation-audit.{md,json}`.
+
+**Method:**
+
+- One trusted `full` baseline. Then each mutation is applied, one at a time, to a temp copy of `demo/orange`, and CI ONCE runs in `shadow` mode: the runner's real `runOnce` with a local folder store, which does selection plus the full run.
+- A **miss** is a test that fails in the full run, inside a file that selection would have reused.
+- The audit asserts three things: every mutation fails at least one test, every harmless change fails none, and there are 0 misses.
+- Speed settings, which change timing only: `ORANGE_INTEGRITY_ROUNDS=20` and `--maxWorkers=4`.
+
+**Result** (run on 2026-12-19, 10:26–10:37 UTC, Node 22.23.5):
+
+| Measure                                                | Result                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| Breaking mutations (each fails at least one test)      | 61                                                         |
+| Failing tests caught (sum over mutations)              | 475                                                        |
+| **Misses**                                             | **0** (the runner's `escapes` is also 0 on every mutation) |
+| Shadow runs that fell back                             | 0                                                          |
+| Harmless changes                                       | 31, with 0 failing tests                                   |
+| Average share of test files reused on harmless changes | 88.0% (from 16 to 59 of 60 per change)                     |
+
+**Mutations by category:** 22 comparison flips (feature1 10, feature2 7, feature3 5), 11 shared-helper return values, 5 JSON fixture corruptions, 5 snapshot-affecting changes, 4 env-default changes, 6 removed or un-exported functions, 4 in test-support, 4 in test files.
+
+**Corrected during the run:** one mutation (`sh-sku-pattern`) broke no test, so it was replaced. That was an audit gap, not a miss.
+
+**Why harmless reuse is not 100%:** a comment in a shared helper changes the bytes many files load, so those files rerun. Reuse compares content, not meaning.
+
+**Exit check:** passes. 61 mutations (at least 50 required), **0 misses**.
+
+## Phase 6–7 on GitHub (2026-12-19, in progress)
+
+The plan's separate sandbox repo was replaced by `.github/workflows/orange.yml`, which runs the real Action (`uses: ./`) on `demo/orange` inside this repo. This removes gate G2. First run on GitHub (pull request #4, shadow mode, no baseline yet): Orange's full suite passed (291 passed, 5 skipped), the CI ONCE step took 4 m 40 s, and the `ci-once-proof` artifact uploaded. Baselines save only on a push to the default branch, so the Orange day sequence waits until the default branch is `main`.

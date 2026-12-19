@@ -133,12 +133,12 @@ CI ONCE ran the full suite: no baseline for this OS and Node version yet (first 
 
 We break the demo app on purpose and check that no failing test would ever have been reused. See [`e2e/`](e2e/) and the results in `e2e/results/mutation-audit.md`.
 
-| Measure                                                       | Result                                                         |
-| ------------------------------------------------------------- | -------------------------------------------------------------- |
-| Breaking mutations (each fails at least one test)             | TODO(number: mutations, from the Phase 8 entry in PROGRESS.md) |
-| Failing tests caught                                          | TODO(number)                                                   |
-| Misses (a failing test in a file selection would have reused) | TODO(number: must be 0)                                        |
-| Average share of test files reused on harmless changes        | TODO(number)                                                   |
+| Measure                                                       | Result                      |
+| ------------------------------------------------------------- | --------------------------- |
+| Breaking mutations (each fails at least one test)             | 61                          |
+| Failing tests caught                                          | 475                         |
+| Misses (a failing test in a file selection would have reused) | **0**                       |
+| Average share of test files reused on harmless changes        | 88.0% (31 harmless changes) |
 
 ## Savings, honestly
 
