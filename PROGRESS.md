@@ -136,3 +136,29 @@ Built against the shared contract (`packages/core/src/contract.ts`). Each agent'
 ## Phase 6–7 on GitHub (2026-12-19, in progress)
 
 The plan's separate sandbox repo was replaced by `.github/workflows/orange.yml`, which runs the real Action (`uses: ./`) on `demo/orange` inside this repo. This removes gate G2. First run on GitHub (pull request #4, shadow mode, no baseline yet): Orange's full suite passed (291 passed, 5 skipped), the CI ONCE step took 4 m 40 s, and the `ci-once-proof` artifact uploaded. Baselines save only on a push to the default branch, so the Orange day sequence waits until the default branch is `main`.
+
+## Phase 9: real-world validation (2026-12-19)
+
+**Project:** `typestack/class-validator` (MIT; Jest 29 and ts-jest; 15 test files, 747–806 tests). See DECISIONS D9. It is far smaller than the plan's 2–10 minute target.
+
+**Method:** a baseline at commit `6095639`, then a replay of the next 30 first-parent commits of `develop` through the real runner. Each commit gets one `runOnce`, in shadow mode with `trusted: true`: a recorded full run, selection against the parent's baseline, escapes counted, and a new baseline saved. `npm ci` reran only when the lockfile or `package.json` changed (18 times). The run used `npm run build:recorder && npx vitest run -c e2e/vitest.realworld.config.ts`. Results are in `e2e/results/realworld-replay.{md,json}`.
+
+**Result** (Node 22, 4 shared cores, so timings are indicative):
+
+| Measure                                              | Result                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Commits replayed / skipped                           | 30 / 0                                                                         |
+| **Misses**                                           | **0** (escapes 0, fallbacks 0)                                                 |
+| Average share of test files enforce mode would reuse | 16.9%                                                                          |
+| Commits that would reuse every file                  | 4 (README, changelog, dependabot config)                                       |
+| Commits forced to a full run by a global input       | 20 (17 lockfile, 1 `package.json`, 1 workflow, 1 `tsconfig.spec.json`)         |
+| Full-run wall-clock, all commits                     | 236.5 s measured                                                               |
+| Enforce-mode time, all commits                       | about 204.4 s (**estimate**, optimistic: it ignores Jest and ts-jest start-up) |
+
+**Honest reading:**
+
+- 0 misses is weak evidence here: no commit in the window had a failing test. The Phase 8 mutation audit remains the strong safety proof.
+- Reuse is low for this project. Most of its tests import the `src/index.ts` barrel, which loads every module, and dependency-bot lockfile bumps dominate its history.
+- These numbers are not used for savings claims. All findings are in `docs/LIMITATIONS.md` under "Real-world replay findings".
+
+**Exit check:** partly met. Replayed 30 commits with 0 misses, and recorded reuse, time and incompatibilities. Not met: the suite size (2–10 minutes).
