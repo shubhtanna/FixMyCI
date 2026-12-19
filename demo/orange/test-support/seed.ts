@@ -44,7 +44,13 @@ function rng(seed: number): () => number {
 
 // Tuned so one seeding takes about 2.5 s on a GitHub-hosted runner core.
 export const SEED_ROWS = 6000;
-export const INTEGRITY_ROUNDS = 700;
+// ORANGE_INTEGRITY_ROUNDS lets the mutation audit (e2e/mutation-audit.ts) run the suite fast.
+// It changes setup time only, never which tests pass. The recorder sees this read like any
+// other: ORANGE_INTEGRITY_ROUNDS becomes a recorded env input of every test file, so a
+// baseline made with one value is not reused under another.
+const roundsOverride = Number(process.env.ORANGE_INTEGRITY_ROUNDS);
+export const INTEGRITY_ROUNDS =
+  Number.isInteger(roundsOverride) && roundsOverride > 0 ? roundsOverride : 700;
 
 export function seedStore(seed = 1): Store {
   const rand = rng(seed);
