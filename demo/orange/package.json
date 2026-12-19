@@ -1,0 +1,17 @@
+{
+  "name": "orange",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CI ONCE demo app: a small shop with orders, a cart and profiles.",
+  "license": "MIT",
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.8",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
+  }
+}

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-This repository builds **CI ONCE**: a GitHub Action that runs only the Jest test files a change can affect. It reuses earlier passing results for test files whose recorded inputs are byte-for-byte unchanged, and it writes proof for every reuse. The full spec is `PLAN.md`; treat it as the source of truth. Work through its phases in order (0–8 is the MVP; 9–11 is the public launch) and stop only at its human gates (G1–G5: GitHub auth, repo creation, making the repo public and releasing, Marketplace, npm).
+This repository builds **CI ONCE**: a GitHub Action that runs only the Jest test files a change can affect. It reuses earlier passing results for test files whose recorded inputs are byte-for-byte unchanged, and it writes proof for every reuse. The full spec is `PLAN.md`, amended by `docs/PLAN-ADDONS.md`, which wins wherever they conflict (default shadow mode, zero-config, hashed env values, negative dependencies, rolling cache key). Treat the two together as the source of truth. Work through its phases in order (0–8 is the MVP; 9–11 is the public launch) and stop only at its human gates (G1–G5: GitHub auth, repo creation, making the repo public and releasing, Marketplace, npm).
 
 If the code below doesn't exist yet, you are at Phase 0. Update this file as real commands and structure appear.
 
