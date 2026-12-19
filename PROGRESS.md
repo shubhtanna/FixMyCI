@@ -68,3 +68,37 @@ npm run measure:overhead   # full Orange suite, plain and recorded
 - Orange spot checks: `tax.rates.test.ts` records `__fixtures__/tax-rates.json`; `limits.env.test.ts` records env key `CART_MAX_ITEMS`; `invoice.snapshot.test.ts` records its `.snap`; `profile.create.test.ts` does not load `src/shared/*`.
 
 **Open:** these findings go in LIMITATIONS: an async outside-root read by a dependency with no project frame on the stack is not caught (D8 item 4), and the transformer allow-list must grow for other transformers.
+
+## Phases 3–5: core, runner and Action (2026-12-19, built in parallel by sub-agents)
+
+Built against the shared contract (`packages/core/src/contract.ts`). Each agent's notes are in `docs/notes/phase-{3-core,4-runner,5-action}.md`.
+
+**Phase 3, core** (`packages/core`): zod schema, repo view, env-value hashing (A2), fingerprints, nondeterminism scan (A3), baseline building, selection (every rule), negative dependencies (A1, through per-test parent-directory listings plus repo-wide directory hashes), and `detectUnsupported` (A6).
+
+- Unit tests: 82 pass, including F9 (a global input change forces a full run), F10 (a corrupt baseline or unknown schema throws, so the caller falls back) and exit check E (a known secret value never appears in the serialized baseline).
+- Fixtures through the real recorder: 31 of 31 pass. F1–F6 (23) are unchanged; F7, F8, F11 and F12 (8) match their expected selections exactly. F11: adding `src/config.js` next to `config.ts` prevents reuse.
+
+**Phase 4, runner** (`packages/runner`): the generated Jest configs (`testRegex` anchored to escaped absolute paths, `testMatch` removed, nothing on the command line), the Jest run and JSON parsing, one retry for failed files (flaky), the store (interned hashes, a warning above 50 MB, a refusal above 200 MB: A5), the receipt (B8), report and proof files, and `runOnce` with the shadow, enforce (plus a 5% sample), full and audit modes.
+
+- 34 unit tests pass.
+- The Orange exit scenarios ran on a temp copy with a local store and `--maxWorkers=4`, while other agents shared the CPU:
+
+| Scenario                                | Files run | Reused | Note                                                                                                    |
+| --------------------------------------- | --------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| Baseline (trusted, recorded)            | 60        | 0      |                                                                                                         |
+| (a) feature2-only change (`coupons.ts`) | 5         | 55     | the 4 feature2 files that load it, plus `geo.network.test.ts`                                           |
+| (b) shared helper (`validate.ts`)       | 44        | 16     | feature1, feature2 and the `validate.*` tests; feature3 and the money tests reused                      |
+| (c) README change                       | 1         | 59     | `geo.network.test.ts`: all its tests are skipped, so it never passed and is never reused (conservative) |
+| (d) lockfile change                     | 60        | 0      | reason "global: package-lock.json"                                                                      |
+
+- (c) misses the literal "zero files" exit wording by one file, deliberately: a file whose tests were all skipped has no passing result to reuse.
+- The savings figures in those receipts used a summed-duration estimate, which overstated the full run. The estimate was then fixed to scale by measured wall-clock; those figures are not used anywhere and will be re-measured.
+
+**Phase 5, Action** (`action.yml`, `src/`, `dist/`): runs on `node24`, every input optional (B9), shadow mode by default (B7), a rolling cache key `ci-once-v1-<envKey>-<runId>-<attempt>` restored by prefix (A5), job summary, the `ci-once-proof` artifact, an optional PR comment, and a fail-safe full run on any internal error.
+
+- `ci.yml` checks that `dist` is up to date.
+- `orange.yml` runs the real Action on `demo/orange` on GitHub.
+- 21 unit tests pass.
+- Local integration (`npm run test:integration`): first push gave a full recorded run, "would reuse 0 of 60, escapes 0", and a baseline saved. A corrupt baseline then gave a full run with the correct job result. The runner now also reports `fell-back=true` for that case.
+
+**After integration:** `npm run check` passes: typecheck, lint, format, and 172 unit tests with 1 skipped (the opt-in integration test).

@@ -5,6 +5,7 @@
     "includes": [
       "**",
       "!dist",
+      "!.dist-build",
       "!**/node_modules",
       "!.ci-once",
       "!**/*.snap",

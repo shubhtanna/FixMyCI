@@ -1,0 +1,61 @@
+name: CI ONCE
+description: Runs only the Jest test files a change can affect and reuses proven passing results, with a proof receipt.
+author: CI ONCE
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  mode:
+    description: "shadow (default: runs everything and reports what it would reuse), enforce (reuses proven results), full, or audit."
+    required: false
+    default: shadow
+  test-command:
+    description: Your full test command, used for full runs and as the fail-safe. Default is auto-detected from package.json (npm test, yarn test or pnpm test).
+    required: false
+    default: ""
+  jest-bin:
+    description: How to start Jest. Default is auto-detected from the lockfile (npx jest, yarn jest or pnpm jest).
+    required: false
+    default: ""
+  working-directory:
+    description: Directory of the project that holds package.json, relative to the repository root.
+    required: false
+    default: "."
+  extra-global-inputs:
+    description: Extra globs (newline or comma separated) whose change forces a full run.
+    required: false
+    default: ""
+  matrix:
+    description: "In matrix jobs, pass the toJSON of the matrix context so each matrix cell keeps its own baseline (see README)."
+    required: false
+    default: ""
+  comment:
+    description: "true to post (and keep updating) one PR comment with the receipt. Needs pull-requests: write."
+    required: false
+    default: "false"
+  github-token:
+    description: "Token used for the optional PR comment and for pruning old baseline caches (actions: write)."
+    required: false
+    default: "${{ github.token }}"
+outputs:
+  test-files-run:
+    description: Test files that ran in this job.
+  test-files-reused:
+    description: Test files whose earlier passing result was reused (with proof).
+  tests-run:
+    description: Tests that ran.
+  tests-reused:
+    description: Tests reused.
+  estimated-minutes-saved:
+    description: Estimated billed minutes saved (rounded per job as GitHub bills). An estimate.
+  fell-back:
+    description: true when CI ONCE ran your full test command instead (see reason).
+  reason:
+    description: The top reason for what CI ONCE did.
+  escapes:
+    description: Tests that failed but would have been reused (must be 0).
+  mode:
+    description: The mode this run used.
+runs:
+  using: node24
+  main: dist/index.js
