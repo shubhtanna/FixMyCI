@@ -48,7 +48,10 @@
       "name": "The problem — CI reruns everything",
       "time": "0:07–0:18",
       "visual_prompt": "A CI log scrolling fast: PASS lines for every feature, none related to the change. Counters: test files 0 → 60 / 60, billed minutes climbing in red.",
-      "on_screen_text": ["Every push → the whole test suite", "Most of those tests didn't touch your change"],
+      "on_screen_text": [
+        "Every push → the whole test suite",
+        "Most of those tests didn't touch your change"
+      ],
       "voiceover": "Most pipelines rerun the whole test suite on every push. Most of those tests never touched your change. You pay in minutes, money and focus."
     },
     {
@@ -56,7 +59,11 @@
       "name": "Without vs with — measured",
       "time": "0:18–0:30",
       "visual_prompt": "Split screen of the same developer. LEFT 'Without CI ONCE': all 60 test files running, 1 min 28 s. RIGHT 'With CI ONCE': 8 of 60 run, 52 reused with proof, done in 11 s, green check, developer smiles.",
-      "on_screen_text": ["Without: 60 of 60 files · 1 m 28 s", "With: 8 of 60 run · 52 reused · 11 s", "Measured on our 60-file Jest demo app"],
+      "on_screen_text": [
+        "Without: 60 of 60 files · 1 m 28 s",
+        "With: 8 of 60 run · 52 reused · 11 s",
+        "Measured on our 60-file Jest demo app"
+      ],
       "voiceover": "With CI ONCE, the same change ran eight test files instead of sixty. Eleven seconds instead of almost ninety. The other fifty-two were reused, with proof."
     },
     {
@@ -80,7 +87,10 @@
       "name": "Every repo, every push — nothing to maintain",
       "time": "0:56–1:08",
       "visual_prompt": "Terminal: `gh ci-once init --all` lists repos one by one with 'pull request opened' or 'skipped: no Jest'. Then three icons in a row: 'every push', 'every pull request', 'updates via @v1'.",
-      "on_screen_text": ["gh ci-once init --all", "Install once. It runs on every push. Nothing to maintain."],
+      "on_screen_text": [
+        "gh ci-once init --all",
+        "Install once. It runs on every push. Nothing to maintain."
+      ],
       "voiceover": "Got more repos? One command covers all of them. After that you never think about it again. It runs on every push and every pull request, and updates itself through the v1 tag."
     },
     {
@@ -88,7 +98,10 @@
       "name": "Safe start — shadow mode and the receipt",
       "time": "1:08–1:20",
       "visual_prompt": "The job summary receipt, rows fading in: 'CI ONCE ✓ 8 of 60 test files run · 52 reused · 40 of 296 tests run', 'Escapes: 0 (3 reused files re-run as a check)', 'Proof: download the ci-once-proof artifact'. Then a one-line diff: `with: { mode: enforce }`.",
-      "on_screen_text": ["Shadow mode first: your CI result doesn't change", "0 escapes? Flip one line: mode: enforce"],
+      "on_screen_text": [
+        "Shadow mode first: your CI result doesn't change",
+        "0 escapes? Flip one line: mode: enforce"
+      ],
       "voiceover": "It starts in shadow mode, so nothing changes until you trust it. Every run leaves a receipt and proof for every reuse. When it shows zero escapes, flip one line to enforce."
     },
     {
@@ -96,7 +109,12 @@
       "name": "Proof of safety",
       "time": "1:20–1:32",
       "visual_prompt": "Big numbers, one by one: 61 bugs injected on purpose, 475 failing tests caught, 0 misses (green, larger), 88.0% of test files reused on harmless changes.",
-      "on_screen_text": ["61 bugs injected", "475 failing tests caught", "0 misses", "88.0% reused on harmless changes"],
+      "on_screen_text": [
+        "61 bugs injected",
+        "475 failing tests caught",
+        "0 misses",
+        "88.0% reused on harmless changes"
+      ],
       "voiceover": "We broke our demo app sixty-one times on purpose. Four hundred seventy-five failing tests were caught. Zero were hidden by a reuse."
     },
     {

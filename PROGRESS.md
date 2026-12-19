@@ -154,3 +154,22 @@ The plan's separate sandbox repo was replaced by `.github/workflows/orange.yml`,
 | pull_request, enforce, breaking change in `coupons.ts` | 8         | 52     | 1    | 11.2 s     |
 
 The breaking change failed the job, as it must. Escapes were 0 in every run.
+
+## v1 readiness: real-world test commands (2026-12-19)
+
+**Why:** a survey of 7 single-package Jest repositories (class-validator, class-transformer, tsyringe, react-hook-form, immutable-js, swr, ts-jest) found that only `swr` (plain `jest`) would have been selected for; every other test script fell back. Real scripts use `--coverage --verbose`, `--config <path>`, `-c=jest.config.ts`, `.mjs` configs and env prefixes.
+
+**Built:**
+
+- `packages/core/src/jest-command.ts`: `parseTestCommand` follows `npm test` / `yarn x` / `pnpm x` into `package.json` scripts, accepts env prefixes (`TZ=UTC jest`, `cross-env`), `node <flags> .../jest.js`, `--config`/`-c`, and flags that do not change which tests run. It refuses (full run, with the reason and the fix) compound scripts, `pre`/`post` script hooks, test path arguments, `-t`, `--shard`, `-u`, `--env`, `--reporters` and anything unknown.
+- The command's signature is part of the envKey: results recorded under one flag set are never reused under another. A config file under any name is a global input.
+- `packages/runner/src/jest-config.ts`: `.ts`, `.mts`, `.cts` and `.mjs` configs (and ESM `.js`) load through the user's own `jest-config` `readInitialOptions`, in the generated config too. Config `rootDir` is honoured for `<rootDir>` in referenced files.
+- Paths: the project root is resolved to its real path. A workspace reached through a symlink (macOS `/var` → `/private/var`) made Jest's real paths look outside the project and selected nothing.
+- Enforce receipts warn that coverage covers only the files that ran.
+- `orchestrator.ts` split into `orchestrator.ts` (214 lines) and `decide.ts` (235 lines).
+
+**Checks:** `npm run check` passes (183 unit tests). `npm run test:fixtures` passes (35 tests, including 4 new ones that drive real Jest 30 with `jest.config.ts`, `jest.config.mjs`, an ESM `jest.config.js`, a `--config` file in a subfolder with its own `rootDir`, `--coverage` and an env prefix).
+
+**Mutation audit rerun on the new code** (2026-12-19 11:18 UTC, Node 26.8.1, macOS): 61 breaking mutations, 475 failing tests caught, **0 misses**, 31 harmless changes with 0 failing tests, **88.0%** average reuse on harmless changes. Same as the Phase 8 run. (A first rerun showed 0.0% reuse: the audit harness passed its own repo view built from the symlinked temp path. The Action does not pass one. Fixed in the harness.)
+
+**class-validator** (MIT, Jest 29.7, ts-jest, 15 test files, 806 tests, test script `jest --coverage --verbose`; local run of the bundled Action, Node 26.8.1): before this change it fell back ("test script is not plain jest"). After: a push recorded a baseline (15 files, 806 tests, 6.8 s step); an unchanged pull request in shadow mode reported "would reuse 15 of 15"; a pull request in enforce mode with a change to `src/decorator/string/IsEmail.ts` ran 13 of 15 files (12 that load it, plus 1 sampled check) and reused 2, escapes 0.

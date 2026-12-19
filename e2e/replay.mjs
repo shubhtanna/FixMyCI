@@ -26,7 +26,13 @@ const name = opt("name", path.basename(clone));
 const git = (...a) => execFileSync("git", a, { cwd: clone, encoding: "utf8" }).trim();
 
 const head = git("rev-parse", "HEAD");
-const commits = git("rev-list", "--first-parent", "-n", String(count + 1), head)
+// --from <sha>: replay from that commit (for example where the project adopted Jest) to HEAD.
+const from = opt("from", null);
+const commits = git(
+  "rev-list",
+  "--first-parent",
+  ...(from ? [`${from}^..${head}`] : ["-n", String(count + 1), head]),
+)
   .split("\n")
   .reverse();
 const work = mkdtempSync(path.join(os.tmpdir(), `ci-once-replay-${name}-`));
@@ -39,16 +45,26 @@ function checkout(sha) {
   git("clean", "-fdq", "-e", "node_modules");
   const lock = git("rev-parse", `${sha}:package-lock.json`);
   if (lock !== lastLock) {
-    execFileSync("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--silent"], {
-      cwd: clone,
-      stdio: "inherit",
-    });
+    try {
+      execFileSync("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--silent"], {
+        cwd: clone,
+        stdio: "inherit",
+      });
+    } catch {
+      lastLock = null;
+      return false; // this commit's lockfile does not install with today's npm: skipped
+    }
     lastLock = lock;
   }
+  return true;
 }
 
 for (const [i, sha] of commits.entries()) {
-  checkout(sha);
+  if (!checkout(sha)) {
+    console.log(JSON.stringify({ i, sha: sha.slice(0, 7), skipped: "npm ci failed" }));
+    rows.push({ i, sha: sha.slice(0, 7), skipped: "npm ci failed" });
+    continue;
+  }
   const subject = git("log", "-1", "--format=%s", sha);
   const changed =
     i === 0
@@ -109,11 +125,13 @@ for (const [i, sha] of commits.entries()) {
 git("checkout", "-q", "--force", head);
 
 const replayed = rows.filter((r) => r.enforce);
+const skipped = rows.filter((r) => r.skipped).length;
 const sum = (f) => replayed.reduce((n, r) => n + f(r), 0);
 const totalFiles = sum((r) => r.enforce.run + r.enforce.reused);
 const summary = {
   project: name,
   commits: replayed.length,
+  skipped,
   misses: rows.filter((r) => r.miss).length,
   escapes: sum((r) => r.full.escapes),
   fellBack: replayed.filter((r) => r.enforce.fellBack || r.full.fellBack).length,
