@@ -1,0 +1,23 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      # dist/ is committed (the Action runs it directly), so it must match the sources.
+      - name: dist is up to date
+        run: |
+          npm run build:dist
+          git diff --exit-code --stat -- dist || { echo "::error::dist/ is stale: run npm run build:dist and commit"; exit 1; }

@@ -1,0 +1,35 @@
+# End-to-end: CI ONCE on the in-repo demo app, the way a user installs it.
+name: orange
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *" # nightly audit
+permissions:
+  contents: read
+  actions: write # only to prune old baseline caches; CI ONCE works without it
+concurrency:
+  group: orange-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/orange/package-lock.json
+      - run: npm ci
+        working-directory: demo/orange
+      - uses: ./
+        with:
+          working-directory: demo/orange
+          mode: "${{ github.event_name == 'schedule' && 'audit' || 'shadow' }}"

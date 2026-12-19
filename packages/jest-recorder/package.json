@@ -1,0 +1,6 @@
+{
+  "name": "@ci-once/jest-recorder",
+  "private": true,
+  "type": "commonjs",
+  "description": "Loaded into Jest on trusted full runs to record what each test file read."
+}

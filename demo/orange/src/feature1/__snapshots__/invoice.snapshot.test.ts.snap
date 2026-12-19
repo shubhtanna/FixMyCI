@@ -1,0 +1,12 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`renderInvoice matches the stored invoice 1`] = `
+"INVOICE ord_42
+Customer: cus_7
+ORG-0001  x2  $25.00
+APL-0420  x1  $3.99
+Subtotal: $28.99
+Tax: $2.01
+Shipping: $5.00
+Total: $36.00"
+`;

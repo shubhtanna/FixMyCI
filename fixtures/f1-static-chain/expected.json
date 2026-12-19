@@ -1,0 +1,16 @@
+{
+  "src/a.test.ts": {
+    "inputs": [
+      "src/a.test.ts",
+      "src/a.ts",
+      "src/b.ts",
+      "src/c.ts",
+      "src/index.ts",
+      "src/register.ts",
+      "src/types.ts"
+    ]
+  },
+  "src/d.test.ts": {
+    "inputs": ["src/d.test.ts", "src/d.ts"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "src/dyn.test.ts": {
+    "inputs": ["src/dyn.test.ts", "src/loader.ts", "src/plugins/alpha.ts"]
+  },
+  "src/req.test.ts": {
+    "inputs": ["src/legacy/one.js", "src/pick.ts", "src/req.test.ts"]
+  }
+}

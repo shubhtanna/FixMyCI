@@ -1,0 +1,15 @@
+{
+  "description": "F12 (A1): delete a JSON fixture read through fs (that test runs); rename a test file (runs as new).",
+  "change": [
+    { "op": "delete", "path": "data/fixture.json" },
+    { "op": "rename", "path": "z/before.test.js", "to": "z/after.test.js" }
+  ],
+  "expected": {
+    "fullRunReason": null,
+    "run": {
+      "src/reads.test.js": { "kind": "changed", "paths": ["data/fixture.json"] },
+      "z/after.test.js": { "kind": "new" }
+    },
+    "reuse": ["other/plain.test.js"]
+  }
+}

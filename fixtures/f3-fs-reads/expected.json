@@ -1,0 +1,15 @@
+{
+  "src/sync.test.js": {
+    "inputs": ["data/a.json", "src/sync.test.js"]
+  },
+  "src/promises.test.js": {
+    "inputs": ["data/b.json", "src/promises.test.js"]
+  },
+  "src/require-json.test.js": {
+    "inputs": ["data/c.json", "src/require-json.test.js"]
+  },
+  "src/listing.test.js": {
+    "inputs": ["src/listing.test.js"],
+    "listedDirs": ["templates"]
+  }
+}

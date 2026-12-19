@@ -1,0 +1,15 @@
+{
+  "description": "F11 (A1): add src/config.js, which shadows src/config.ts for require(\"./config\"). The test must not be reused.",
+  "change": [
+    {
+      "op": "write",
+      "path": "src/config.js",
+      "content": "module.exports = { name: \"from-js\" };\n"
+    }
+  ],
+  "expected": {
+    "fullRunReason": null,
+    "run": { "test/app.test.js": { "kind": "dir-changed", "dirs": ["src"] } },
+    "reuse": ["lib/other.test.js"]
+  }
+}

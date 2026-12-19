@@ -1,0 +1,17 @@
+{
+  "src/spawn.test.js": {
+    "inputs": ["src/spawn.test.js"],
+    "taints": ["child-process"]
+  },
+  "src/worker.test.js": {
+    "inputs": ["src/worker.test.js"],
+    "taints": ["worker-thread"]
+  },
+  "src/fetch.test.js": {
+    "inputs": ["src/fetch.test.js"],
+    "taints": ["network"]
+  },
+  "src/local-server.test.js": {
+    "inputs": ["src/local-server.test.js"]
+  }
+}
