@@ -40,7 +40,7 @@ export async function runSelected(a: SelectedArgs): Promise<RunResult> {
     core: coreApi,
     store: makeStore(token),
     exec: spawnExec,
-    jest: () =>
+    jest: (command) =>
       createJestDriver({
         root: a.root,
         workDir: a.outDir,
@@ -49,6 +49,7 @@ export async function runSelected(a: SelectedArgs): Promise<RunResult> {
         exec: spawnExec,
         clock,
         recorderDir,
+        command,
       }),
     // No `repo` here: the runner builds its own view with the Jest config loaded, so files
     // the config references (setupFiles and similar) count as global inputs.

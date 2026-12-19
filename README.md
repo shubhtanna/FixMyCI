@@ -33,7 +33,7 @@ When in doubt, it runs the test. It never turns a failure into a pass.
 - uses: shubhtanna/FixMyCI@v1
 ```
 
-No `with:` block is needed. CI ONCE detects Jest, your package manager, your test command and your default branch.
+No `with:` block is needed. CI ONCE detects Jest, your package manager, your test command and your default branch. Test scripts like `jest --coverage --verbose`, `jest --config ./config/jest.config.ts` and `cross-env TZ=UTC jest` work as they are; see [what it can reproduce](docs/LIMITATIONS.md#test-commands-ci-once-can-reproduce). If your `test` script also lints or builds, set `test-command: npx jest` and keep those as separate steps.
 
 For the first 7 days or 20 runs it works in **shadow mode**: it still runs your full suite, and its receipt tells you what it _would_ have reused and whether that would ever have been wrong ("escapes"). Your CI result does not change.
 
@@ -63,7 +63,7 @@ on:
 
 permissions:
   contents: read
-  actions: write # save and restore the baseline in the Actions cache
+  actions: write # optional: lets CI ONCE prune its old baselines from the Actions cache
 
 concurrency:
   group: test-${{ github.ref }}
@@ -150,7 +150,7 @@ Savings are reported two ways only: the **measured wall-clock** of the run, and 
 
 ## Limitations
 
-[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). In short: Jest only, a single package, Linux GitHub-hosted runners, and the Actions cache is scoped to branches, so a pull request can reuse results from its base branch but not from another pull request. Setups it cannot handle safely (workspaces, coverage thresholds, Jest projects, custom reporters, unknown flags, Vitest) fall back to a full run and say why.
+[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). In short: Jest only, a single package, Linux GitHub-hosted runners, and the Actions cache is scoped to branches, so a pull request can reuse results from its base branch but not from another pull request. Setups it cannot handle safely (workspaces, coverage thresholds, Jest projects, custom reporters, test commands that do more than run Jest, flags that limit which tests run, Vitest) fall back to a full run and say why.
 
 ## Security
 

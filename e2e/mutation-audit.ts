@@ -40,7 +40,8 @@ delete AUDIT_ENV.ORANGE_NETWORK_TESTS;
 // ------------------------------------------------------------------ work tree --------------
 
 export function makeWorkTree(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-once-audit-"));
+  // Real path: Jest and the recorder report real paths (macOS /var is a symlink to /private/var).
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ci-once-audit-")));
   fs.cpSync(orangeSrc, dir, {
     recursive: true,
     filter: (src) => !/[\\/](node_modules|\.ci-once)$/.test(src),

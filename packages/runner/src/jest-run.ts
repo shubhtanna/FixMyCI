@@ -20,6 +20,8 @@ export interface JestInvocation {
   root: string;
   workDir: string;
   jestBin: string; // e.g. "npx jest" or "npx jest --maxWorkers=4"
+  /** Flags from the user's test command (parseTestCommand), passed to every run. */
+  extraArgs?: string[];
   configPath: string;
   processEnv: Record<string, string | undefined>;
   recording: RecordingSetup | null;
@@ -65,7 +67,15 @@ export async function runJestOnce(
   const started = clock();
   const res = await exec(
     program,
-    [...args, "--ci", "--json", `--outputFile=${outFile}`, "-c", inv.configPath],
+    [
+      ...args,
+      ...(inv.extraArgs ?? []),
+      "--ci",
+      "--json",
+      `--outputFile=${outFile}`,
+      "-c",
+      inv.configPath,
+    ],
     { cwd: inv.root, env, inherit: true },
   );
   const wallMs = clock() - started;

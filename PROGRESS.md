@@ -136,3 +136,21 @@ Built against the shared contract (`packages/core/src/contract.ts`). Each agent'
 ## Phase 6–7 on GitHub (2026-12-19, in progress)
 
 The plan's separate sandbox repo was replaced by `.github/workflows/orange.yml`, which runs the real Action (`uses: ./`) on `demo/orange` inside this repo. This removes gate G2. First run on GitHub (pull request #4, shadow mode, no baseline yet): Orange's full suite passed (291 passed, 5 skipped), the CI ONCE step took 4 m 40 s, and the `ci-once-proof` artifact uploaded. Baselines save only on a push to the default branch, so the Orange day sequence waits until the default branch is `main`.
+
+## v1-ready: real-world test commands and a local Action harness (2026-12-19)
+
+**Built:** zero-config detection of real test commands (`jest --coverage --verbose`, `--config` in any folder, `jest.config.ts/.mjs/.mts/.cts`, env prefixes such as `cross-env TZ=UTC jest`, `node <flags> jest.js`), with the command's flags and env part of the baseline key (`packages/core/src/jest-command.ts`, `packages/runner/src/decide.ts`). Also `e2e/local-action.mjs`, which runs the bundled Action on a local folder with a simulated GitHub environment, and `e2e/replay.mjs` for the Phase 9 replay (not yet run).
+
+**Checks**
+
+- `npm run check`: 183 tests pass, 1 skipped (opt-in integration). `dist/` rebuilt; the build is byte-for-byte reproducible.
+- Mutation audit rerun on this code (Node 26.8.1): 61 mutations, 475 failing tests caught, **0 misses**, harmless reuse 88.0%.
+- Local trial of `dist/index.js` on a fresh copy of Orange (`e2e/local-action.mjs`, local cache, this machine):
+
+| Event and mode                                         | Files run | Reused | Exit | Wall-clock |
+| ------------------------------------------------------ | --------- | ------ | ---- | ---------- |
+| push, shadow (records the baseline)                    | 60        | 0      | 0    | 87.9 s     |
+| pull_request, enforce, comment added to `coupons.ts`   | 8         | 52     | 0    | 11.2 s     |
+| pull_request, enforce, breaking change in `coupons.ts` | 8         | 52     | 1    | 11.2 s     |
+
+The breaking change failed the job, as it must. Escapes were 0 in every run.
