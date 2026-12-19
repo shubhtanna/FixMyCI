@@ -39,7 +39,7 @@ GitHub's Actions cache lets a pull request read caches from its own branch and i
 ## Setups that fall back to a full run
 
 - Workspaces or linked monorepo packages.
-- Coverage thresholds (a partial run cannot check them).
+- Coverage thresholds on runs that collect coverage (`--coverage` or `collectCoverage: true`): a partial run cannot check them. A threshold in a config that never collects coverage is ignored by Jest, so it is fine.
 - Jest `projects`.
 - Custom reporters CI ONCE cannot preserve.
 - Test commands it cannot reproduce (see above).

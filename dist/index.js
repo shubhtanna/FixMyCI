@@ -205644,9 +205644,10 @@ function detectUnsupported(a) {
     const pkgJest = obj(pkg?.jest);
     if (pkgJest)
         configs.push(pkgJest);
+    const coverageOn = a.coverage !== false || configs.some((c) => c.collectCoverage === true);
     for (const c of configs) {
-        if (c.coverageThreshold !== undefined && c.coverageThreshold !== null)
-            return "coverageThreshold is set: a partial run cannot check coverage thresholds";
+        if (coverageOn && c.coverageThreshold !== undefined && c.coverageThreshold !== null)
+            return "coverageThreshold is checked on coverage runs: a partial run cannot check it (collect coverage on full runs only, see LIMITATIONS)";
         if (Array.isArray(c.projects) && c.projects.length > 0)
             return "Jest `projects` are not supported yet";
         if (Array.isArray(c.reporters)) {
@@ -206296,9 +206297,7 @@ function readWithJest(root, file, jestConfigModule, processEnv) {
 function checkSupported(config, where) {
     if (config.projects !== undefined)
         throw new UnsupportedConfigError(`Jest "projects" in ${where}`);
-    if (config.coverageThreshold !== undefined) {
-        throw new UnsupportedConfigError(`coverageThreshold in ${where} needs the whole suite`);
-    }
+    // coverageThreshold is judged by detectUnsupported, which knows whether coverage is collected.
     if (Array.isArray(config.reporters) && config.reporters.some((r) => r !== "default")) {
         throw new UnsupportedConfigError(`custom Jest reporters in ${where}`);
     }
@@ -207077,6 +207076,7 @@ async function runOnce(given, rawDeps) {
             packageJson: pkg,
             jestConfig: jest.config,
             pnpmWorkspace: __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, "pnpm-workspace.yaml")),
+            coverage: command.coverage,
         });
         if (unsupported)
             throw new UnsupportedConfigError(unsupported);

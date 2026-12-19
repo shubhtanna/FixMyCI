@@ -28,6 +28,23 @@ describe("detectUnsupported (A6)", () => {
       detectUnsupported({ ...ok, packageJson: { ...pkg, jest: { coverageThreshold: {} } } }),
     ).toMatch(/coverageThreshold/);
   });
+  it("coverageThreshold is fine when coverage is never collected (Jest ignores it then)", () => {
+    const cfg = { coverageThreshold: { global: { lines: 80 } } };
+    expect(detectUnsupported({ ...ok, jestConfig: cfg, coverage: false })).toBeNull();
+    expect(detectUnsupported({ ...ok, jestConfig: cfg, coverage: true })).toMatch(
+      /coverageThreshold/,
+    );
+    expect(
+      detectUnsupported({ ...ok, jestConfig: { ...cfg, collectCoverage: true }, coverage: false }),
+    ).toMatch(/coverageThreshold/);
+    expect(
+      detectUnsupported({
+        ...ok,
+        jestConfig: { configs: [{}], globalConfig: { ...cfg, collectCoverage: true } },
+        coverage: false,
+      }),
+    ).toMatch(/coverageThreshold/);
+  });
   it("projects", () => {
     expect(detectUnsupported({ ...ok, jestConfig: { projects: ["a", "b"] } })).toMatch(/projects/);
   });

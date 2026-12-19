@@ -127,6 +127,7 @@ export async function runOnce(given: RunOptions, rawDeps: RunDeps): Promise<RunR
       packageJson: pkg,
       jestConfig: jest.config,
       pnpmWorkspace: fs.existsSync(path.join(opts.root, "pnpm-workspace.yaml")),
+      coverage: command.coverage,
     });
     if (unsupported) throw new UnsupportedConfigError(unsupported);
     coverage = command.coverage || jest.config?.collectCoverage === true;

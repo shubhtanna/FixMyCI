@@ -140,9 +140,7 @@ function readWithJest(
 function checkSupported(config: Record<string, unknown>, where: string): Record<string, unknown> {
   if (config.projects !== undefined)
     throw new UnsupportedConfigError(`Jest "projects" in ${where}`);
-  if (config.coverageThreshold !== undefined) {
-    throw new UnsupportedConfigError(`coverageThreshold in ${where} needs the whole suite`);
-  }
+  // coverageThreshold is judged by detectUnsupported, which knows whether coverage is collected.
   if (Array.isArray(config.reporters) && config.reporters.some((r) => r !== "default")) {
     throw new UnsupportedConfigError(`custom Jest reporters in ${where}`);
   }

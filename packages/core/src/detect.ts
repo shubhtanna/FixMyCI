@@ -10,6 +10,11 @@ export interface DetectArgs {
   matrixValues?: Record<string, unknown> | null;
   /** pnpm-workspace.yaml exists at the repo root. */
   pnpmWorkspace?: boolean;
+  /**
+   * The test command collects coverage (`--coverage`). Jest checks coverageThreshold only when
+   * coverage is collected, so an inert threshold is fine. Unknown (undefined) counts as on.
+   */
+  coverage?: boolean;
 }
 
 function obj(x: unknown): Record<string, unknown> | null {
@@ -35,9 +40,10 @@ export function detectUnsupported(a: DetectArgs): string | null {
   const configs = jestConfigs(a.jestConfig);
   const pkgJest = obj(pkg?.jest);
   if (pkgJest) configs.push(pkgJest);
+  const coverageOn = a.coverage !== false || configs.some((c) => c.collectCoverage === true);
   for (const c of configs) {
-    if (c.coverageThreshold !== undefined && c.coverageThreshold !== null)
-      return "coverageThreshold is set: a partial run cannot check coverage thresholds";
+    if (coverageOn && c.coverageThreshold !== undefined && c.coverageThreshold !== null)
+      return "coverageThreshold is checked on coverage runs: a partial run cannot check it (collect coverage on full runs only, see LIMITATIONS)";
     if (Array.isArray(c.projects) && c.projects.length > 0)
       return "Jest `projects` are not supported yet";
     if (Array.isArray(c.reporters)) {
