@@ -39,13 +39,13 @@ A test's result is a function of its inputs: the code it loads, the files it rea
 
 Stop, explain exactly what you need in plain words, and wait, only for these:
 
-| Gate | When | What the user does |
-| --- | --- | --- |
-| G1: GitHub access | Before Phase 6 | Runs `gh auth login` in the terminal, if `gh auth status` fails |
-| G2: Create repos | Phase 6 | Confirms the names for one **public** repo (`ci-once`) and one **private** sandbox repo (`ci-once-sandbox`) under their account |
-| G3: Make public and release | Phase 10 | Confirms the repo is ready to be public and tagged `v1.0.0` |
-| G4: Marketplace listing | Phase 10 | Clicks through GitHub's Marketplace publishing form and agreement in the browser. You give exact steps |
-| G5 (optional): npm | Phase 10 | Runs `npm login`, only if they want the CLI on npm |
+| Gate                        | When           | What the user does                                                                                                              |
+| --------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| G1: GitHub access           | Before Phase 6 | Runs `gh auth login` in the terminal, if `gh auth status` fails                                                                 |
+| G2: Create repos            | Phase 6        | Confirms the names for one **public** repo (`ci-once`) and one **private** sandbox repo (`ci-once-sandbox`) under their account |
+| G3: Make public and release | Phase 10       | Confirms the repo is ready to be public and tagged `v1.0.0`                                                                     |
+| G4: Marketplace listing     | Phase 10       | Clicks through GitHub's Marketplace publishing form and agreement in the browser. You give exact steps                          |
+| G5 (optional): npm          | Phase 10       | Runs `npm login`, only if they want the CLI on npm                                                                              |
 
 Never ask for, print or store tokens or passwords. Never use `pull_request_target`. Never spend money. Public repos use GitHub's free standard runners.
 
@@ -55,28 +55,28 @@ Never ask for, print or store tokens or passwords. Never use `pull_request_targe
 
 Read this. It explains decisions you must not undo.
 
-| # | Flaw in v1 | Fix in v2 |
-| --- | --- | --- |
-| 1 | The safety audit had no failing tests, so it could never detect a miss. An all-green suite proves nothing | **Mutation audit:** inject known breaking changes and confirm every affected failing test is selected (Phase 8) |
-| 2 | It relied on line coverage from TypeScript transforms, which is fragile through source maps | Record **which files were loaded at all** (file-level, conservative) and prove it by a spike (Phase 2) |
-| 3 | It patched `fs` inside tests, which misses reads Jest itself makes, such as snapshot files | Snapshot files and every Jest-config-referenced file are explicit inputs |
-| 4 | Child processes, network and environment variables were only half handled | Detect these and mark the test **tainted**, so it's never reused. Recorded env keys go into the fingerprint |
-| 5 | Global inputs were missing: setup files, `moduleNameMapper` targets, `patches/`, `.nvmrc`, Babel config | An explicit global-inputs list, changes to which force a full run |
-| 6 | If CI ONCE itself crashed, the user's CI broke | **Fail safe:** any internal error runs the user's full test command and says so |
-| 7 | No plan for large file lists on the command line | Pass the selection through a generated Jest config, not command-line arguments |
-| 8 | No handling for matrix builds or OS and Node differences | The environment fingerprint includes OS, architecture, Node version and matrix values. Baselines are separated per leg |
-| 9 | Cache eviction and size limits were ignored | Baselines are compressed and size-checked. A missing baseline means a full run |
-| 10 | No merge queue support | Handle the `merge_group` event like a pull request |
-| 11 | Demo numbers came from tests padded with `sleep`, which judges distrust | Also validate on a **real open-source repo** (Phase 9) |
-| 12 | Selection worked per file, but reporting said "tests", which was inconsistent | Reuse happens per test file. Reports show both test files and individual tests, clearly labelled |
-| 13 | No versioning of the baseline format | A `schemaVersion` field. An unknown version means a full run |
-| 14 | No end-to-end test of the real Action on GitHub | A sandbox repo plus a script that pushes scripted commits and reads the results with `gh` |
-| 15 | Publishing steps were missing: `dist/` bundling, major-version tags, Marketplace rules, README, license, landing page | Phase 10 covers all of it |
-| 16 | "Minutes saved" was presented as exact billing | Label it an estimate: the sum of reused tests' baseline durations |
-| 17 | Flaky tests were mentioned but never detected | Tests are retried once on failure in baseline runs. A test that flips is flaky and never reused |
-| 18 | The baseline could be restored from an unrelated older commit | Safe by design, because fingerprints compare content, not history. Document and test this |
-| 19 | No observability | Debug logs behind `ACTIONS_STEP_DEBUG`, a `report.json` and action outputs |
-| 20 | No MVP cut line for the hackathon | Phases 0–8 are the hackathon MVP. Phases 9–11 are the public launch |
+| #   | Flaw in v1                                                                                                            | Fix in v2                                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1   | The safety audit had no failing tests, so it could never detect a miss. An all-green suite proves nothing             | **Mutation audit:** inject known breaking changes and confirm every affected failing test is selected (Phase 8)        |
+| 2   | It relied on line coverage from TypeScript transforms, which is fragile through source maps                           | Record **which files were loaded at all** (file-level, conservative) and prove it by a spike (Phase 2)                 |
+| 3   | It patched `fs` inside tests, which misses reads Jest itself makes, such as snapshot files                            | Snapshot files and every Jest-config-referenced file are explicit inputs                                               |
+| 4   | Child processes, network and environment variables were only half handled                                             | Detect these and mark the test **tainted**, so it's never reused. Recorded env keys go into the fingerprint            |
+| 5   | Global inputs were missing: setup files, `moduleNameMapper` targets, `patches/`, `.nvmrc`, Babel config               | An explicit global-inputs list, changes to which force a full run                                                      |
+| 6   | If CI ONCE itself crashed, the user's CI broke                                                                        | **Fail safe:** any internal error runs the user's full test command and says so                                        |
+| 7   | No plan for large file lists on the command line                                                                      | Pass the selection through a generated Jest config, not command-line arguments                                         |
+| 8   | No handling for matrix builds or OS and Node differences                                                              | The environment fingerprint includes OS, architecture, Node version and matrix values. Baselines are separated per leg |
+| 9   | Cache eviction and size limits were ignored                                                                           | Baselines are compressed and size-checked. A missing baseline means a full run                                         |
+| 10  | No merge queue support                                                                                                | Handle the `merge_group` event like a pull request                                                                     |
+| 11  | Demo numbers came from tests padded with `sleep`, which judges distrust                                               | Also validate on a **real open-source repo** (Phase 9)                                                                 |
+| 12  | Selection worked per file, but reporting said "tests", which was inconsistent                                         | Reuse happens per test file. Reports show both test files and individual tests, clearly labelled                       |
+| 13  | No versioning of the baseline format                                                                                  | A `schemaVersion` field. An unknown version means a full run                                                           |
+| 14  | No end-to-end test of the real Action on GitHub                                                                       | A sandbox repo plus a script that pushes scripted commits and reads the results with `gh`                              |
+| 15  | Publishing steps were missing: `dist/` bundling, major-version tags, Marketplace rules, README, license, landing page | Phase 10 covers all of it                                                                                              |
+| 16  | "Minutes saved" was presented as exact billing                                                                        | Label it an estimate: the sum of reused tests' baseline durations                                                      |
+| 17  | Flaky tests were mentioned but never detected                                                                         | Tests are retried once on failure in baseline runs. A test that flips is flaky and never reused                        |
+| 18  | The baseline could be restored from an unrelated older commit                                                         | Safe by design, because fingerprints compare content, not history. Document and test this                              |
+| 19  | No observability                                                                                                      | Debug logs behind `ACTIONS_STEP_DEBUG`, a `report.json` and action outputs                                             |
+| 20  | No MVP cut line for the hackathon                                                                                     | Phases 0–8 are the hackathon MVP. Phases 9–11 are the public launch                                                    |
 
 ### Other ways this prompt could have been designed, and why this one was chosen
 
@@ -106,7 +106,7 @@ Read this. It explains decisions you must not undo.
 # after
 - uses: <owner>/ci-once@v1
   with:
-    test-command: npm test   # used for full runs and as the fail-safe
+    test-command: npm test # used for full runs and as the fail-safe
 ```
 
 **Full example workflow** (this goes in the README):
@@ -119,7 +119,7 @@ on:
   pull_request:
   merge_group:
   schedule:
-    - cron: '17 3 * * *'   # nightly audit
+    - cron: "17 3 * * *" # nightly audit
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -137,13 +137,13 @@ jobs:
 
 **Inputs** (`action.yml`):
 
-| Input | Default | Meaning |
-| --- | --- | --- |
-| `test-command` | `npm test` | Full test command, used for full runs and the fail-safe |
-| `jest-bin` | `npx jest` | How to invoke Jest directly for selective runs |
-| `mode` | `auto` | `auto` (select and reuse), `full` (run everything and record), `shadow` (run both and compare, never fail on a mismatch), or `audit` (full run, reporting any result selection would have got wrong) |
-| `extra-global-inputs` | empty | Extra glob patterns whose change forces a full run |
-| `working-directory` | `.` | Where the project lives |
+| Input                 | Default    | Meaning                                                                                                                                                                                              |
+| --------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test-command`        | `npm test` | Full test command, used for full runs and the fail-safe                                                                                                                                              |
+| `jest-bin`            | `npx jest` | How to invoke Jest directly for selective runs                                                                                                                                                       |
+| `mode`                | `auto`     | `auto` (select and reuse), `full` (run everything and record), `shadow` (run both and compare, never fail on a mismatch), or `audit` (full run, reporting any result selection would have got wrong) |
+| `extra-global-inputs` | empty      | Extra glob patterns whose change forces a full run                                                                                                                                                   |
+| `working-directory`   | `.`        | Where the project lives                                                                                                                                                                              |
 
 **Outputs:** `test-files-run`, `test-files-reused`, `tests-run`, `tests-reused`, `estimated-minutes-saved`, `fell-back` (true or false), `reason`.
 

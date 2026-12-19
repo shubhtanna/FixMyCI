@@ -1,0 +1,6 @@
+node_modules/
+.ci-once/
+coverage/
+*.log
+.DS_Store
+# dist/ is committed on purpose: JavaScript actions run from the bundle.
