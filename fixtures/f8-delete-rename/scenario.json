@@ -1,0 +1,15 @@
+{
+  "description": "F8: delete a source file (its test runs) and rename a test file (new name runs as new, old name disappears).",
+  "change": [
+    { "op": "delete", "path": "src/math/util.js" },
+    { "op": "rename", "path": "tests/old-name.test.js", "to": "tests/new-name.test.js" }
+  ],
+  "expected": {
+    "fullRunReason": null,
+    "run": {
+      "src/math/sum.test.js": { "kind": "changed", "paths": ["src/math/util.js"] },
+      "tests/new-name.test.js": { "kind": "new" }
+    },
+    "reuse": ["src/greet/greet.test.js"]
+  }
+}

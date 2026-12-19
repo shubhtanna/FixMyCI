@@ -1,0 +1,18 @@
+{
+  "description": "F7: change the helper shared by feature1 and feature2; feature3 is reused.",
+  "change": [
+    {
+      "op": "write",
+      "path": "src/shared/helper.js",
+      "content": "module.exports = (s) => s.trim().toUpperCase() + \"\";\n"
+    }
+  ],
+  "expected": {
+    "fullRunReason": null,
+    "run": {
+      "src/feature1/one.test.js": { "kind": "changed", "paths": ["src/shared/helper.js"] },
+      "src/feature2/two.test.js": { "kind": "changed", "paths": ["src/shared/helper.js"] }
+    },
+    "reuse": ["src/feature3/three.test.js"]
+  }
+}

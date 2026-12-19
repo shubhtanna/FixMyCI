@@ -86,6 +86,12 @@ export interface Baseline {
   testFiles: Record<string, TestFileBaseline>;
   /** Shadow-mode history, for the "enforce after 7 days / 20 runs with 0 escapes" rule (B7). */
   shadow: { firstRunAt: string; runs: number; escapes: number };
+  /**
+   * Added by core (A1): every repo directory -> hash of its sorted module-file and
+   * subdirectory names. Lets select() notice a file added, deleted or renamed in a directory
+   * no test file lists; such a change forces a full run. Missing => full run.
+   */
+  repoDirs?: Record<string, string>;
 }
 
 // ------------------------------------------------------------------ selection --------------
@@ -130,6 +136,14 @@ export interface RepoView {
   /** Repo-relative paths of every file matching the global-input rules (PLAN §6.4). */
   globalInputFiles(extraPatterns: string[]): string[];
   readText(rel: string): string | null;
+  /**
+   * Added by core (A1): every directory under the root (excluding node_modules, .git and
+   * .ci-once) -> hash of its sorted module-file and subdirectory names. When absent, select()
+   * cannot detect added files and falls back to a full run.
+   */
+  scanDirs?(): Record<string, string>;
+  /** Added by core (A1): entry names of a directory ("/" suffix for subdirectories). */
+  listDir?(rel: string): string[] | null;
 }
 
 export interface SelectArgs {
