@@ -40,7 +40,8 @@ delete AUDIT_ENV.ORANGE_NETWORK_TESTS;
 // ------------------------------------------------------------------ work tree --------------
 
 export function makeWorkTree(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-once-audit-"));
+  // Real path: Jest and the recorder report real paths (macOS /var is a symlink to /private/var).
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ci-once-audit-")));
   fs.cpSync(orangeSrc, dir, {
     recursive: true,
     filter: (src) => !/[\\/](node_modules|\.ci-once)$/.test(src),
@@ -283,8 +284,9 @@ export async function loadRunner(): Promise<
     const passes: JestFileResult[][] = [];
     const exec = async (cmd: string, args: string[], o: any) => {
       const res = await runner.spawnExec(cmd, args, o);
+      // CI ONCE's runs write results through its reporter (CI_ONCE_RESULTS_FILE), not --json.
       const outArg = args.find((a) => a.startsWith("--outputFile="));
-      const out = outArg?.slice("--outputFile=".length);
+      const out = o?.env?.CI_ONCE_RESULTS_FILE ?? outArg?.slice("--outputFile=".length);
       if (out && fs.existsSync(out))
         passes.push(parseJestJson(root, JSON.parse(fs.readFileSync(out, "utf8"))));
       return res;

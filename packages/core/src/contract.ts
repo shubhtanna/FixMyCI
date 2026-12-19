@@ -19,6 +19,8 @@ export interface EnvInfo {
   jest: string; // major, e.g. "30"
   runnerImage: string | null; // `${ImageOS}/${ImageVersion}` on GitHub runners, else null
   matrix: Record<string, unknown>; // the job's matrix values; {} when not a matrix job
+  /** Signature of the parsed test command (flags, env, config path); set by the runner. */
+  jestCommand?: string;
 }
 
 // --------------------------------------------------------------- Jest results -------------

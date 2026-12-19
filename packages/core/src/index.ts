@@ -26,6 +26,12 @@ export {
 export { type FingerprintParts, fingerprint } from "./fingerprint.js";
 export { canonicalJson, sha256 } from "./hash.js";
 export { staticClosure } from "./imports.js";
+export {
+  type JestCommand,
+  type ParseResult,
+  parseTestCommand,
+  tokenize,
+} from "./jest-command.js";
 export { jestConfigReferencedFiles } from "./jestconfig.js";
 export { isNondeterministicSource, scanNondeterminism } from "./nondeterminism.js";
 export {

@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import { detectUnsupported } from "../src/index.js";
 
 const pkg = { scripts: { test: "jest" } };
-const ok = { packageJson: pkg, jestConfig: { testEnvironment: "node" }, testCommand: "npm test" };
+const ok = { packageJson: pkg, jestConfig: { testEnvironment: "node" } };
 
 describe("detectUnsupported (A6)", () => {
   it("plain setups are supported", () => {
     expect(detectUnsupported(ok)).toBeNull();
-    for (const c of ["jest", "npx jest", "npm run test", "yarn test", "pnpm test", "jest --ci"])
-      expect(detectUnsupported({ ...ok, testCommand: c })).toBeNull();
   });
   it("workspaces", () => {
     expect(
@@ -30,6 +28,23 @@ describe("detectUnsupported (A6)", () => {
       detectUnsupported({ ...ok, packageJson: { ...pkg, jest: { coverageThreshold: {} } } }),
     ).toMatch(/coverageThreshold/);
   });
+  it("coverageThreshold is fine when coverage is never collected (Jest ignores it then)", () => {
+    const cfg = { coverageThreshold: { global: { lines: 80 } } };
+    expect(detectUnsupported({ ...ok, jestConfig: cfg, coverage: false })).toBeNull();
+    expect(detectUnsupported({ ...ok, jestConfig: cfg, coverage: true })).toMatch(
+      /coverageThreshold/,
+    );
+    expect(
+      detectUnsupported({ ...ok, jestConfig: { ...cfg, collectCoverage: true }, coverage: false }),
+    ).toMatch(/coverageThreshold/);
+    expect(
+      detectUnsupported({
+        ...ok,
+        jestConfig: { configs: [{}], globalConfig: { ...cfg, collectCoverage: true } },
+        coverage: false,
+      }),
+    ).toMatch(/coverageThreshold/);
+  });
   it("projects", () => {
     expect(detectUnsupported({ ...ok, jestConfig: { projects: ["a", "b"] } })).toMatch(/projects/);
   });
@@ -38,19 +53,6 @@ describe("detectUnsupported (A6)", () => {
     expect(
       detectUnsupported({ ...ok, jestConfig: { reporters: ["default", ["jest-junit", {}]] } }),
     ).toMatch(/reporters/);
-  });
-  it("unknown flags or custom test scripts", () => {
-    expect(detectUnsupported({ ...ok, testCommand: "npx jest --shard=1/2" })).toMatch(
-      /cannot preserve/,
-    );
-    expect(detectUnsupported({ ...ok, testCommand: "npm test -- --coverage" })).toMatch(
-      /cannot preserve/,
-    );
-    expect(detectUnsupported({ ...ok, testCommand: "make test" })).toMatch(/cannot preserve/);
-    expect(
-      detectUnsupported({ ...ok, packageJson: { scripts: { test: "jest --runInBand" } } }),
-    ).toMatch(/not plain jest/);
-    expect(detectUnsupported({ ...ok, packageJson: { scripts: {} } })).toMatch(/no test script/);
   });
   it("matrix job without values", () => {
     expect(detectUnsupported({ ...ok, matrixProvided: true, matrixValues: null })).toMatch(

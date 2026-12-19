@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+// gh ci-once: install CI ONCE into a repo's GitHub Actions workflows with one command.
+//   gh ci-once init                 edit this repo's workflows (no commit)
+//   gh ci-once init --pr            ...and open a pull request (needs a clean work tree)
+//   gh ci-once init --all [--owner <user-or-org>] [--limit N]
+//                                   open one pull request in every repo you can push to
+// Common flags: --dry-run  --mode enforce  --action <owner/repo@ref>  --create
+// All git and gh calls use argument arrays (never a shell string).
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { BRANCH, DEFAULT_ACTION, planRepo } from "./lib.mjs";
+
+const args = process.argv.slice(2);
+const flag = (n) => args.includes(`--${n}`);
+const opt = (n, d) => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : d;
+};
+const sh = (cmd, a, cwd) => execFileSync(cmd, a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const trySh = (cmd, a, cwd) => {
+  try {
+    return sh(cmd, a, cwd);
+  } catch {
+    return null;
+  }
+};
+
+const HELP = `gh ci-once: run only the Jest tests a change can affect (CI ONCE)
+
+  gh ci-once init                 install in this repo's workflows (edits files, no commit)
+  gh ci-once init --pr            ...and open a pull request
+  gh ci-once init --all           open a pull request in every repo you can push to
+       [--owner <user-or-org>] [--limit 200]
+
+Flags:
+  --dry-run          show what would change, write nothing
+  --mode enforce     install in enforce mode (default: shadow, which changes nothing)
+  --action <ref>     the Action to use (default ${DEFAULT_ACTION}, or $CI_ONCE_ACTION)
+  --create           add a new workflow even if the repo has other workflows`;
+
+function readRepo(root) {
+  const dir = path.join(root, ".github/workflows");
+  const workflows = {};
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir).sort()) {
+      if (/\.ya?ml$/.test(f)) workflows[`.github/workflows/${f}`] = readFileSync(path.join(dir, f), "utf8");
+    }
+  }
+  return {
+    workflows,
+    read: (p) => {
+      const full = path.join(root, p);
+      return full.startsWith(root) && existsSync(full) ? readFileSync(full, "utf8") : null;
+    },
+    files: (d) => (existsSync(path.join(root, d)) ? readdirSync(path.join(root, d)) : []),
+  };
+}
+
+function options(branch) {
+  const o = { action: opt("action", process.env.CI_ONCE_ACTION ?? DEFAULT_ACTION), create: flag("create") };
+  if (opt("mode")) o.mode = opt("mode");
+  if (branch) o.branch = branch;
+  return o;
+}
+
+function report(label, plan) {
+  console.log(`${label}: ${plan.status}`);
+  for (const n of plan.notes) console.log(`  - ${n}`);
+}
+
+function apply(root, plan) {
+  for (const [f, text] of Object.entries(plan.writes)) {
+    mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    writeFileSync(path.join(root, f), text);
+  }
+}
+
+const PR_BODY = (action) => `Installs [CI ONCE](https://github.com/${action.split("@")[0]}): it runs only the Jest test files a change can affect and reuses proven passing results, with a proof receipt in the job summary.
+
+It starts in **shadow mode**: your full suite still runs and the job result does not change. The receipt shows what would have been reused and whether that would ever have been wrong ("escapes"). Once it shows 0 escapes, add \`mode: enforce\`.
+
+Opened by \`gh ci-once init\`.`;
+
+function openPr(root, plan, action, nwo) {
+  sh("git", ["checkout", "-q", "-B", BRANCH], root);
+  sh("git", ["add", "--", ...Object.keys(plan.writes)], root);
+  sh("git", ["commit", "-q", "-m", "ci: run tests with CI ONCE (shadow mode)"], root);
+  sh("git", ["push", "-q", "-f", "-u", "origin", BRANCH], root);
+  const a = ["pr", "create", "--head", BRANCH, "--title", "ci: run tests with CI ONCE", "--body", PR_BODY(action)];
+  if (nwo) a.push("--repo", nwo);
+  return sh("gh", a, root);
+}
+
+function warnIfMissingRef(action) {
+  const [repo, ref] = action.split("@");
+  if (!repo || !ref || repo.startsWith(".")) return;
+  const found =
+    trySh("gh", ["api", `repos/${repo}/git/ref/tags/${ref}`, "--silent"]) !== null ||
+    trySh("gh", ["api", `repos/${repo}/branches/${encodeURIComponent(ref)}`, "--silent"]) !== null;
+  if (!found) console.warn(`warning: ${action} does not exist on GitHub yet; workflows using it will fail. Pass --action <owner/repo@ref>.`);
+}
+
+function initHere() {
+  const root = trySh("git", ["rev-parse", "--show-toplevel"]);
+  if (!root) throw new Error("not inside a git repository");
+  const o = options(trySh("gh", ["repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"], root));
+  const plan = planRepo(readRepo(root), o);
+  report(path.basename(root), plan);
+  if (!Object.keys(plan.writes).length || flag("dry-run")) {
+    if (flag("dry-run")) for (const [f, t] of Object.entries(plan.writes)) console.log(`\n--- ${f}\n${t}`);
+    return;
+  }
+  if (flag("pr") && sh("git", ["status", "--porcelain"], root)) throw new Error("work tree not clean; commit or stash first, or drop --pr");
+  apply(root, plan);
+  if (flag("pr")) console.log(openPr(root, plan, o.action));
+  else console.log("Files written. Review with `git diff`, then commit (or rerun with --pr).");
+}
+
+function initAll() {
+  const owner = opt("owner");
+  const list = ["repo", "list", ...(owner ? [owner] : []), "--no-archived", "--source", "--limit", opt("limit", "200"),
+    "--json", "nameWithOwner,viewerPermission,defaultBranchRef,primaryLanguage"];
+  const repos = JSON.parse(sh("gh", list)).filter(
+    (r) => ["ADMIN", "MAINTAIN", "WRITE"].includes(r.viewerPermission) && ["TypeScript", "JavaScript"].includes(r.primaryLanguage?.name),
+  );
+  console.log(`${repos.length} JavaScript/TypeScript repos you can push to`);
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "gh-ci-once-"));
+  const tally = {};
+  try {
+    for (const r of repos) {
+      const nwo = r.nameWithOwner;
+      let status;
+      try {
+        const open = sh("gh", ["pr", "list", "--repo", nwo, "--head", BRANCH, "--state", "open", "--json", "url", "-q", ".[0].url"]);
+        if (open) {
+          console.log(`${nwo}: pull request already open ${open}`);
+          status = "pr-open";
+        } else {
+          const dir = path.join(tmp, nwo.replace("/", "__"));
+          sh("gh", ["repo", "clone", nwo, dir, "--", "--depth", "1", "-q"]);
+          const o = options(r.defaultBranchRef?.name);
+          const plan = planRepo(readRepo(dir), o);
+          report(nwo, plan);
+          status = plan.status;
+          if (Object.keys(plan.writes).length && !flag("dry-run")) {
+            apply(dir, plan);
+            console.log(`  ${openPr(dir, plan, o.action, nwo)}`);
+          }
+        }
+      } catch (e) {
+        status = "error";
+        console.log(`${nwo}: error: ${(e.stderr || e.message || "").toString().trim().split("\n")[0]}`);
+      }
+      tally[status] = (tally[status] ?? 0) + 1;
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  console.log(`\nDone: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(", ") || "nothing to do"}`);
+}
+
+try {
+  if (args[0] !== "init") {
+    console.log(HELP);
+    process.exit(args[0] && args[0] !== "help" && args[0] !== "--help" ? 1 : 0);
+  }
+  warnIfMissingRef(opt("action", process.env.CI_ONCE_ACTION ?? DEFAULT_ACTION));
+  if (flag("all")) initAll();
+  else initHere();
+} catch (e) {
+  console.error(`gh ci-once: ${e.message}`);
+  process.exit(1);
+}
