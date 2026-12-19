@@ -66,7 +66,25 @@ The owner's add-ons are saved verbatim in `docs/PLAN-ADDONS.md`, with a map from
 - Jest 30.5.2 source in `node_modules` (`jest-runtime` `compile()` uses `vm.compileFunction`; `FileCache` and `TransformCache`).
 - Node's documented built-in diagnostics channels (`net.client.socket`), confirmed by a local probe on Node 22.23.5.
 
-## D9. `gh ci-once`: a one-command installer as a gh extension (2026-12-19)
+## D9. The real-world replay project (2026-12-19)
+
+**Choice:** `typestack/class-validator`. It is MIT-licensed, uses Jest 29 with ts-jest, is a single package with an npm lockfile, and has no `projects`, `coverageThreshold` or custom reporters, and no network or database. This was checked in the clone's `package.json`, `jest.config.js` and `LICENSE`.
+
+**Size:** its suite is 15 files and about 8 s locally, far below the plan's 2–10 minute target. That is recorded as a gap, not hidden.
+
+**Rejected:**
+
+- `class-transformer`: Jest 26, and a similarly small suite.
+- `tsyringe`: Jest 24, yarn, and lint inside its test script.
+- `commander.js`: it moved to `node --test`.
+
+**Test command:** the project's `test` script passes `--coverage --verbose`, which CI ONCE cannot preserve, so the replay sets `test-command: npx jest`.
+
+**Method:** one `runOnce` per commit, with `mode: shadow` and `trusted: true` (the push-to-default-branch path). The shadow comparison and the baseline advance are the same run.
+
+**Result:** see PROGRESS.md Phase 9. Details are in `docs/notes/phase-9-realworld.md`.
+
+## D10. `gh ci-once`: a one-command installer as a gh extension (2026-12-19)
 
 **Decision:** ship the installer as a GitHub CLI extension written in plain ESM JavaScript (`gh-ci-once/`), with no dependencies and no build step.
 

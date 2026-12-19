@@ -1,7 +1,7 @@
 // Pure logic for `gh ci-once`: decide what to change in a repo's workflows, without touching
 // disk. Plain ESM JavaScript (no build step) so the extension installs straight from a repo
 // with `gh extension install`. Workflows are edited line by line, not re-serialised, so the
-// user's comments, ordering and formatting survive (see docs/DECISIONS.md D9).
+// user's comments, ordering and formatting survive (see docs/DECISIONS.md D10).
 
 export const DEFAULT_ACTION = "shubhtanna/FixMyCI@v1";
 export const BRANCH = "ci-once/install";
