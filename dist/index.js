@@ -1,7 +1,7 @@
 import './sourcemap-register.cjs';import * as __WEBPACK_EXTERNAL_MODULE_node_stream_62980834__ from "node:stream";
 import { createRequire as __WEBPACK_EXTERNAL_createRequire } from "module";
 const __WEBPACK_EXTERNAL_createRequire_require = __WEBPACK_EXTERNAL_createRequire(import.meta.url);
-import { default as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__, existsSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__, mkdirSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_mkdirSync__, readFileSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__, readdirSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readdirSync__, renameSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_renameSync__, rmSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_rmSync__, statSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_statSync__, writeFileSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__ } from "node:fs";
+import { default as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__, existsSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__, mkdirSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_mkdirSync__, readFileSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__, readdirSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readdirSync__, realpathSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_realpathSync__, renameSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_renameSync__, rmSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_rmSync__, statSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_statSync__, writeFileSync as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__ } from "node:fs";
 import { basename as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_basename__, default as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__, dirname as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__, isAbsolute as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_isAbsolute__, join as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__, posix as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__, relative as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__, resolve as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__, sep as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_sep__ } from "node:path";
 import { fileURLToPath as __WEBPACK_EXTERNAL_MODULE_node_url_da953c0c_fileURLToPath__ } from "node:url";
 import { EOL as __WEBPACK_EXTERNAL_MODULE_os_EOL__, default as __WEBPACK_EXTERNAL_MODULE_os_default__, homedir as __WEBPACK_EXTERNAL_MODULE_os_homedir__ } from "os";
@@ -29,7 +29,7 @@ import { Buffer as __WEBPACK_EXTERNAL_MODULE_buffer_Buffer__, constants as __WEB
 import { default as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_default__, realpath as __WEBPACK_EXTERNAL_MODULE_fs_promises_f8dae9d1_realpath__ } from "fs/promises";
 import { promisify as __WEBPACK_EXTERNAL_MODULE_util_promisify__ } from "util";
 import { URL as __WEBPACK_EXTERNAL_MODULE_url_URL__ } from "url";
-import { spawn as __WEBPACK_EXTERNAL_MODULE_node_child_process_7aa195c7_spawn__ } from "node:child_process";
+import { spawn as __WEBPACK_EXTERNAL_MODULE_node_child_process_7aa195c7_spawn__, spawnSync as __WEBPACK_EXTERNAL_MODULE_node_child_process_7aa195c7_spawnSync__ } from "node:child_process";
 /******/ var __webpack_modules__ = ({
 
 /***/ 89659
@@ -205618,22 +205618,8 @@ function select_select(args) {
 //# sourceMappingURL=select.js.map
 ;// ./.dist-build/packages/core/src/detect.js
 // Setups CI ONCE cannot yet select for safely (A6). Each returns a clear reason so the
-// Action falls back to the user's full test command and says why, never silently.
-const PLAIN_COMMANDS = new Set([
-    "jest",
-    "npx jest",
-    "npm test",
-    "npm run test",
-    "npm t",
-    "yarn test",
-    "yarn jest",
-    "pnpm test",
-    "pnpm run test",
-    "pnpm jest",
-]);
-// Flags whose effect is preserved because CI ONCE passes them itself or they don't change
-// which tests run or how results are judged.
-const PRESERVED_FLAGS = new Set(["--ci"]);
+// Action falls back to the user's full test command and says why, never silently. The test
+// command itself is checked by parseTestCommand (jest-command.ts).
 function obj(x) {
     return x && typeof x === "object" && !Array.isArray(x) ? x : null;
 }
@@ -205658,9 +205644,10 @@ function detectUnsupported(a) {
     const pkgJest = obj(pkg?.jest);
     if (pkgJest)
         configs.push(pkgJest);
+    const coverageOn = a.coverage !== false || configs.some((c) => c.collectCoverage === true);
     for (const c of configs) {
-        if (c.coverageThreshold !== undefined && c.coverageThreshold !== null)
-            return "coverageThreshold is set: a partial run cannot check coverage thresholds";
+        if (coverageOn && c.coverageThreshold !== undefined && c.coverageThreshold !== null)
+            return "coverageThreshold is checked on coverage runs: a partial run cannot check it (collect coverage on full runs only, see LIMITATIONS)";
         if (Array.isArray(c.projects) && c.projects.length > 0)
             return "Jest `projects` are not supported yet";
         if (Array.isArray(c.reporters)) {
@@ -205669,31 +205656,267 @@ function detectUnsupported(a) {
                 return "custom Jest reporters cannot be preserved";
         }
     }
-    const cmd = a.testCommand.trim().replace(/\s+/g, " ");
-    let base = cmd;
-    const parts = cmd.split(" ");
-    while (parts.length > 0 && PRESERVED_FLAGS.has(parts[parts.length - 1]))
-        parts.pop();
-    base = parts.join(" ").replace(/ --$/, "");
-    if (!PLAIN_COMMANDS.has(base))
-        return `test command has flags or arguments CI ONCE cannot preserve: "${a.testCommand}"`;
-    if (pkg && /^(npm|yarn|pnpm)/.test(base)) {
-        const script = obj(pkg.scripts)?.test;
-        if (typeof script !== "string")
-            return "package.json has no test script";
-        const s = script.trim().replace(/\s+/g, " ");
-        const sp = s
-            .split(" ")
-            .filter((p) => !PRESERVED_FLAGS.has(p))
-            .join(" ");
-        if (sp !== "jest")
-            return `package.json test script is not plain jest: "${script}"`;
-    }
     if (a.matrixProvided && (!a.matrixValues || Object.keys(a.matrixValues).length === 0))
         return "matrix job without matrix values: pass the matrix so baselines don't mix environments";
     return null;
 }
 //# sourceMappingURL=detect.js.map
+;// ./.dist-build/packages/core/src/jest-command.js
+// Turns the user's test command into one Jest invocation CI ONCE can reproduce exactly:
+// env assignments, an optional config path and the flags to pass through. Anything that would
+// change which tests run or how results are judged is refused with a reason (the Action then
+// runs the user's command in full). Pure: package.json scripts are passed in.
+//
+// Real scripts this must handle (surveyed 2026-12-19): "jest --coverage --verbose",
+// "jest --config ./scripts/jest/jest.config.js", "jest -c=jest.config.ts",
+// "cross-env TZ=UTC jest", "node --experimental-vm-modules node_modules/jest/bin/jest.js".
+const HOOK_FIX = "set the Action's `test-command` to the Jest part (for example `npx jest`) and run the rest as its own step";
+// Flags that change neither which tests run nor how a result is judged, or that change
+// results uniformly (the signature keeps baselines apart). Booleans may be `--x=true|false`.
+const BOOL_FLAGS = new Set([
+    "--ci",
+    "--verbose",
+    "--silent",
+    "--colors",
+    "--no-colors",
+    "--runInBand",
+    "-i",
+    "--detectOpenHandles",
+    "--forceExit",
+    "--logHeapUsage",
+    "--cache",
+    "--no-cache",
+    "--errorOnDeprecated",
+    "--useStderr",
+    "--watchman",
+    "--no-watchman",
+    "--passWithNoTests",
+    "--coverage",
+    "--collectCoverage",
+    "--no-coverage",
+    "--expand",
+    "--noStackTrace",
+    "--detectLeaks",
+    "--clearMocks",
+    "--resetMocks",
+    "--restoreMocks",
+    "--resetModules",
+    "--injectGlobals",
+    "--bail",
+    "-b",
+]);
+const VALUE_FLAGS = new Set([
+    "--maxWorkers",
+    "-w",
+    "--testTimeout",
+    "--maxConcurrency",
+    "--workerIdleMemoryLimit",
+    "--coverageProvider",
+    "--coverageReporters",
+    "--coverageDirectory",
+    "--collectCoverageFrom",
+    "--bail",
+    "--seed",
+]);
+const COVERAGE_ON = new Set(["--coverage", "--collectCoverage"]);
+// Node flags allowed in NODE_OPTIONS that ESM and memory-heavy Jest setups use.
+const NODE_FLAG = /^--(experimental-vm-modules|expose-gc|no-warnings|experimental-import-meta-resolve|max-old-space-size=\d+|disable-warning=[\w-]+|unhandled-rejections=[a-z-]+|stack-size=\d+)$/;
+const JEST_JS = /^(\.\/)?node_modules\/(\.bin\/jest|jest\/bin\/jest(\.js)?|jest-cli\/bin\/jest(\.js)?)$/;
+const ENV_ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
+/** Splits a command like a POSIX shell would for simple words; null if it uses shell syntax. */
+function tokenize(cmd) {
+    const out = [];
+    let cur = "";
+    let has = false;
+    let quote = null;
+    for (let i = 0; i < cmd.length; i++) {
+        const ch = cmd[i];
+        if (quote) {
+            if (ch === quote)
+                quote = null;
+            else if (quote === '"' && (ch === "$" || ch === "`"))
+                return null;
+            else
+                cur += ch;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            has = true;
+        }
+        else if (/\s/.test(ch)) {
+            if (has)
+                out.push(cur);
+            cur = "";
+            has = false;
+        }
+        else if (/[;&|<>`$()\\*?{}]/.test(ch)) {
+            return null; // operators, expansion, globs: not a single plain command
+        }
+        else {
+            cur += ch;
+            has = true;
+        }
+    }
+    if (quote)
+        return null;
+    if (has)
+        out.push(cur);
+    return out;
+}
+/**
+ * Parses the test command. `scripts` is package.json `scripts`; `npm test`, `yarn <name>` and
+ * `pnpm <name>` are followed into them (a few levels, for `"test": "npm run test:unit"`).
+ */
+function parseTestCommand(command, scripts) {
+    return parseAt(command, scripts ?? {}, 0, []);
+}
+function parseAt(command, scripts, depth, extra) {
+    const tokens = tokenize(command.trim());
+    if (tokens === null || tokens.length === 0)
+        return fail(`test command is not a single plain command: "${command}"; ${HOOK_FIX}`);
+    const script = scriptCall(tokens);
+    if (script) {
+        if (depth >= 4)
+            return fail(`test scripts call each other too deeply: "${command}"`);
+        if (script.error)
+            return fail(script.error);
+        const body = scripts[script.name];
+        if (typeof body !== "string")
+            return fail(`package.json has no "${script.name}" script to run`);
+        for (const hook of [`pre${script.name}`, `post${script.name}`]) {
+            if (typeof scripts[hook] === "string")
+                return fail(`package.json has a "${hook}" script that \`${tokens.join(" ")}\` also runs; ${HOOK_FIX}`);
+        }
+        return parseAt(body, scripts, depth + 1, [...script.rest, ...extra]);
+    }
+    return parseJest([...tokens, ...extra], command);
+}
+/** `npm test`, `npm run x -- a`, `yarn x a`, `pnpm run x a`; null if not a script call. */
+function scriptCall(t) {
+    const [pm, a, b] = t;
+    if (pm === "npm") {
+        let name;
+        let i;
+        if (a === "test" || a === "t" || a === "tst")
+            [name, i] = ["test", 2];
+        else if ((a === "run" || a === "run-script") && b)
+            [name, i] = [b, 3];
+        else
+            return null;
+        const after = t.slice(i);
+        if (after.length > 0 && after[0] !== "--")
+            return {
+                name,
+                rest: [],
+                error: `npm options in the test command are not supported: "${t.join(" ")}"`,
+            };
+        return { name, rest: after.slice(1) };
+    }
+    if (pm === "yarn" || pm === "pnpm") {
+        if (!a || a === "jest" || a === "exec")
+            return null; // a direct Jest call, parsed below
+        if (a === "run")
+            return b ? { name: b, rest: t.slice(3) } : null;
+        if (a.startsWith("-"))
+            return null;
+        return { name: a, rest: t.slice(2) };
+    }
+    return null;
+}
+function parseJest(tokens, original) {
+    const env = {};
+    const nodeOptions = [];
+    let i = 0;
+    if (tokens[i] === "cross-env")
+        i++;
+    for (; i < tokens.length; i++) {
+        const m = ENV_ASSIGN.exec(tokens[i]);
+        if (!m)
+            break;
+        env[m[1]] = m[2];
+    }
+    const t = tokens.slice(i);
+    let start = -1;
+    if (t[0] === "jest" || JEST_JS.test(t[0] ?? ""))
+        start = 1;
+    else if ((t[0] === "npx" || t[0] === "yarn" || t[0] === "pnpm") && t[1] === "jest")
+        start = 2;
+    else if ((t[0] === "pnpm" || t[0] === "npm") && t[1] === "exec" && t[2] === "jest")
+        start = 3;
+    else if (t[0] === "node") {
+        let j = 1;
+        for (; j < t.length && t[j].startsWith("--"); j++) {
+            if (!NODE_FLAG.test(t[j]))
+                return fail(`node flag "${t[j]}" in the test command is not supported`);
+            nodeOptions.push(t[j]);
+        }
+        if (JEST_JS.test(t[j] ?? ""))
+            start = j + 1;
+    }
+    if (start < 0)
+        return fail(`test command does not run Jest directly: "${original}"; ${HOOK_FIX}`);
+    let config = null;
+    let coverage = false;
+    const args = [];
+    const rest = t.slice(start);
+    for (let k = 0; k < rest.length; k++) {
+        const tok = rest[k];
+        if (tok === "--")
+            continue;
+        const eq = tok.indexOf("=");
+        const name = tok.startsWith("-") && eq > 0 ? tok.slice(0, eq) : tok;
+        const inline = tok.startsWith("-") && eq > 0 ? tok.slice(eq + 1) : null;
+        if (name === "--config" || name === "-c") {
+            const v = inline ?? rest[++k];
+            if (!v)
+                return fail(`${name} needs a value`);
+            if (v.trim().startsWith("{"))
+                return fail("a JSON --config is not supported; use a config file");
+            config = v;
+            continue;
+        }
+        if (name === "--ci")
+            continue; // CI ONCE always passes --ci
+        const boolOnly = BOOL_FLAGS.has(name) && !VALUE_FLAGS.has(name);
+        if (boolOnly) {
+            if (inline !== null && inline !== "true" && inline !== "false")
+                return fail(`unexpected value in "${tok}"`);
+            if (COVERAGE_ON.has(name) && inline !== "false")
+                coverage = true;
+            if (name === "--no-coverage" || (COVERAGE_ON.has(name) && inline === "false"))
+                coverage = false;
+            args.push(tok);
+            continue;
+        }
+        if (VALUE_FLAGS.has(name)) {
+            if (inline !== null)
+                args.push(tok);
+            else if (name === "--bail" &&
+                (rest[k + 1] === undefined || !/^\d+$/.test(rest[k + 1])))
+                args.push(tok); // `--bail` alone is the boolean form
+            else {
+                const v = rest[++k];
+                if (v === undefined)
+                    return fail(`${name} needs a value`);
+                args.push(tok, v);
+            }
+            continue;
+        }
+        return fail(tok.startsWith("-")
+            ? `Jest flag "${tok}" changes which tests run or how results are judged, so CI ONCE cannot select safely with it`
+            : `the test command limits Jest to "${tok}", so CI ONCE cannot select safely with it`);
+    }
+    const signature = JSON.stringify({ env: sortObj(env), nodeOptions, config, args });
+    return { ok: true, command: { env, nodeOptions, config, args, coverage, signature } };
+}
+function sortObj(o) {
+    return Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+function fail(reason) {
+    return { ok: false, reason };
+}
+//# sourceMappingURL=jest-command.js.map
 ;// ./.dist-build/packages/core/src/jestconfig.js
 
 
@@ -205755,13 +205978,16 @@ function jestConfigReferencedFiles(config, root, isFile) {
     }
     else
         collect(c, raw);
+    // Jest resolves `<rootDir>` and relative paths against the config's rootDir, which differs
+    // from the project root when the config lives in a subfolder.
+    const base = typeof c.rootDir === "string" && __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_isAbsolute__(c.rootDir) ? c.rootDir : root;
     const found = new Set();
     for (const r of raw) {
-        let p = r.replace(/<rootDir>/g, root);
+        let p = r.replace(/<rootDir>/g, base);
         if (!__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_isAbsolute__(p)) {
             if (!p.startsWith("."))
                 continue; // a package name: covered by the lockfile
-            p = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(root, p);
+            p = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(base, p);
         }
         const rel = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__(root, p).split(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_sep__).join("/");
         if (rel.startsWith("..") || __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_isAbsolute__(rel) || isIgnoredPath(rel))
@@ -205947,8 +206173,11 @@ function createMemoryRepoView(files, root = "/mem") {
 
 
 
+
 const src_core = { computeEnvKey: computeEnvKey, select: select_select, buildBaseline: buildBaseline, parseBaseline: parseBaseline };
 //# sourceMappingURL=index.js.map
+;// external "node:child_process"
+
 ;// ./.dist-build/packages/runner/src/jest-config.js
 // Writes the generated Jest configs under .ci-once/. Each spreads the user's own config, so
 // every option they set (transform, roots, maxWorkers, setupFiles...) still applies.
@@ -205962,46 +206191,113 @@ const src_core = { computeEnvKey: computeEnvKey, select: select_select, buildBas
 
 
 
+
 class UnsupportedConfigError extends Error {
 }
+// Jest's own search order (jest-config constants, JEST_CONFIG_EXT_ORDER).
 const CANDIDATES = [
     "jest.config.js",
-    "jest.config.cjs",
-    "jest.config.json",
-    "jest.config.mjs",
     "jest.config.ts",
+    "jest.config.mjs",
+    "jest.config.cjs",
+    "jest.config.mts",
+    "jest.config.cts",
+    "jest.config.json",
 ];
-/** Finds and loads the user's Jest config. Throws (so the caller falls back) if it cannot. */
-async function loadUserJestConfig(root) {
+const NEEDS_JEST_LOADER = /\.(ts|mts|cts|mjs)$/;
+/**
+ * Finds and loads the user's Jest config: `configArg` (from `--config`) or the first file
+ * Jest itself would pick. Throws (so the caller falls back) if it cannot.
+ */
+async function loadUserJestConfig(root, configArg = null, processEnv = process.env) {
     const req = __WEBPACK_EXTERNAL_MODULE_node_module_abdfd1af_createRequire__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, "package.json"));
-    for (const name of CANDIDATES) {
-        const file = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, name);
-        if (!__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(file))
-            continue;
-        if (name.endsWith(".mjs") || name.endsWith(".ts")) {
-            throw new UnsupportedConfigError(`${name} is not supported yet (use .js, .cjs or .json)`);
+    const files = configArg
+        ? [__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(root, configArg)]
+        : CANDIDATES.map((n) => __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, n)).filter((f) => __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(f));
+    if (configArg && !__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(files[0]))
+        throw new Error(`Jest config ${configArg} does not exist`);
+    const file = files[0];
+    if (file && __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_basename__(file) !== "package.json") {
+        const name = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__(root, file);
+        if (!NEEDS_JEST_LOADER.test(file)) {
+            try {
+                let loaded = req(file);
+                if (jest_config_isObject(loaded) && "default" in loaded && loaded.__esModule !== false) {
+                    loaded = loaded.default ?? loaded;
+                }
+                const config = typeof loaded === "function" ? await loaded() : loaded;
+                if (!jest_config_isObject(config))
+                    throw new Error(`${name} did not export a config object`);
+                return { file, fromPackageJson: false, config: checkSupported(config, name) };
+            }
+            catch (err) {
+                // An ESM .js config ("type": "module") cannot be required on older Node: let Jest load it.
+                if (!/ERR_REQUIRE_ESM|ERR_REQUIRE_ASYNC_MODULE|import statement outside/.test(String(err)))
+                    throw err;
+            }
         }
-        let loaded = req(file);
-        if (jest_config_isObject(loaded) && "default" in loaded && loaded.__esModule !== false) {
-            loaded = loaded.default ?? loaded;
-        }
-        const config = typeof loaded === "function" ? await loaded() : loaded;
-        if (!jest_config_isObject(config))
-            throw new Error(`${name} did not export a config object`);
-        return { file, fromPackageJson: false, config: checkSupported(config, name) };
+        const jestConfigModule = resolveJestConfigModule(root);
+        const config = readWithJest(root, file, jestConfigModule, processEnv);
+        return { file, fromPackageJson: false, config: checkSupported(config, name), jestConfigModule };
     }
-    const pkgFile = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, "package.json");
+    const pkgFile = file ?? __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, "package.json");
     const pkg = __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(pkgFile) ? JSON.parse(__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__(pkgFile, "utf8")) : {};
     const jest = jest_config_isObject(pkg) && jest_config_isObject(pkg.jest) ? pkg.jest : {};
     return { file: pkgFile, fromPackageJson: true, config: checkSupported(jest, "package.json") };
+}
+/** The user's jest-config, found the way their Jest finds it (hoisted or nested, pnpm too). */
+function resolveJestConfigModule(root) {
+    let req = __WEBPACK_EXTERNAL_MODULE_node_module_abdfd1af_createRequire__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(root, "package.json"));
+    for (const via of ["jest", "jest-cli", "@jest/core"]) {
+        try {
+            return req.resolve("jest-config");
+        }
+        catch {
+            try {
+                req = __WEBPACK_EXTERNAL_MODULE_node_module_abdfd1af_createRequire__(req.resolve(`${via}/package.json`));
+            }
+            catch {
+                // not installed this way; try the next link
+            }
+        }
+    }
+    try {
+        return req.resolve("jest-config");
+    }
+    catch {
+        throw new UnsupportedConfigError("cannot find jest-config to load the Jest config file");
+    }
+}
+// Runs in a child `node` (the user's, from PATH), so loaders like ts-node load exactly as in
+// their own Jest runs. Functions and RegExps cannot cross as JSON; they are only needed by
+// Jest itself, which loads the real file through the generated config.
+const READ_SCRIPT = `
+const [mod, file] = process.argv.slice(1);
+require(mod).readInitialOptions(file, { skipMultipleConfigError: true }).then(
+  (r) => process.stdout.write("\\n@@CI_ONCE@@" + JSON.stringify(r.config, (k, v) =>
+    typeof v === "function" ? "[function]" : v instanceof RegExp ? String(v) : v)),
+  (e) => { console.error(String(e && e.stack || e)); process.exit(1); });
+`;
+function readWithJest(root, file, jestConfigModule, processEnv) {
+    const res = __WEBPACK_EXTERNAL_MODULE_node_child_process_7aa195c7_spawnSync__("node", ["-e", READ_SCRIPT, jestConfigModule, file], {
+        cwd: root,
+        env: processEnv,
+        encoding: "utf8",
+        timeout: 120_000,
+    });
+    const at = res.stdout?.lastIndexOf("@@CI_ONCE@@") ?? -1;
+    if (res.status !== 0 || at < 0)
+        throw new Error(`Jest could not load ${__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__(root, file)}: ${(res.stderr ?? "").slice(-300)}`);
+    const parsed = JSON.parse(res.stdout.slice(at + "@@CI_ONCE@@".length));
+    if (!jest_config_isObject(parsed))
+        throw new Error(`${file} did not produce a config object`);
+    return parsed;
 }
 // Options whose behaviour a generated config cannot preserve faithfully (add-on A6).
 function checkSupported(config, where) {
     if (config.projects !== undefined)
         throw new UnsupportedConfigError(`Jest "projects" in ${where}`);
-    if (config.coverageThreshold !== undefined) {
-        throw new UnsupportedConfigError(`coverageThreshold in ${where} needs the whole suite`);
-    }
+    // coverageThreshold is judged by detectUnsupported, which knows whether coverage is collected.
     if (Array.isArray(config.reporters) && config.reporters.some((r) => r !== "default")) {
         throw new UnsupportedConfigError(`custom Jest reporters in ${where}`);
     }
@@ -206030,21 +206326,29 @@ function jest_config_escapeRegex(s) {
 /** Writes one generated config and returns its absolute path. */
 function writeJestConfig(t) {
     __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_mkdirSync__(t.workDir, { recursive: true });
-    const load = t.user.fromPackageJson
-        ? `require(${JSON.stringify(t.user.file)}).jest || {}`
-        : `require(${JSON.stringify(t.user.file)})`;
+    const viaJest = t.user.jestConfigModule;
+    const load = viaJest
+        ? "null"
+        : t.user.fromPackageJson
+            ? `require(${JSON.stringify(t.user.file)}).jest || {}`
+            : `require(${JSON.stringify(t.user.file)})`;
     const lines = [
         "// Generated by CI ONCE. Do not edit; it is rewritten on every run.",
         'const path = require("path");',
         `let base = ${load};`,
         "if (base && base.__esModule && base.default) base = base.default;",
         "module.exports = async () => {",
-        '  const b = typeof base === "function" ? await base() : base;',
+        viaJest
+            ? // TypeScript and ESM configs: Jest's own loader, exactly as Jest loads the file itself.
+                `  const b = (await require(${JSON.stringify(viaJest)}).readInitialOptions(${JSON.stringify(t.user.file)}, { skipMultipleConfigError: true })).config;`
+            : '  const b = typeof base === "function" ? await base() : base;',
         `  const c = { ...b, rootDir: path.resolve(${JSON.stringify(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(t.user.file))}, b.rootDir || ".") };`,
         `  c.cacheDirectory = ${JSON.stringify(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(t.workDir, "jest-cache"))};`,
     ];
     if (t.files) {
-        const regexes = t.files.map((f) => `^${jest_config_escapeRegex(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(f))}$`);
+        // Jest matches real paths; a workspace reached through a symlink (macOS /var -> /private/var)
+        // would otherwise match nothing. Both spellings are listed, so neither can be missed.
+        const regexes = [...new Set(t.files.flatMap((f) => [__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(f), realPath(f)]))].map((f) => `^${jest_config_escapeRegex(f)}$`);
         lines.push("  delete c.testMatch;", `  c.testRegex = ${JSON.stringify(regexes)};`);
     }
     if (t.recorderEnv)
@@ -206054,12 +206358,18 @@ function writeJestConfig(t) {
     __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(out, lines.join("\n"));
     return out;
 }
+function realPath(f) {
+    try {
+        return __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_realpathSync__(f);
+    }
+    catch {
+        return __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(f);
+    }
+}
 function jest_config_isObject(v) {
     return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 //# sourceMappingURL=jest-config.js.map
-;// external "node:child_process"
-
 ;// ./.dist-build/packages/runner/src/exec.js
 // The only place the runner spawns processes. Everything else takes an ExecFn, so tests can
 // fake Jest without starting it.
@@ -206118,9 +206428,20 @@ async function runJestOnce(inv, exec, clock) {
     const outFile = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(inv.workDir, "results.json");
     __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_rmSync__(outFile, { force: true });
     const { program, args } = splitCommand(inv.jestBin);
-    const env = inv.recording ? recorderEnv(inv.processEnv, inv.root, inv.recording) : inv.processEnv;
+    const base = inv.recording
+        ? recorderEnv(inv.processEnv, inv.root, inv.recording)
+        : inv.processEnv;
+    const env = { ...base, CI_ONCE_RESULTS_FILE: outFile };
     const started = clock();
-    const res = await exec(program, [...args, "--ci", "--json", `--outputFile=${outFile}`, "-c", inv.configPath], { cwd: inv.root, env, inherit: true });
+    const res = await exec(program, [
+        ...args,
+        ...(inv.extraArgs ?? []),
+        "--ci",
+        "--reporters=default",
+        `--reporters=${inv.reporter}`,
+        "-c",
+        inv.configPath,
+    ], { cwd: inv.root, env, inherit: true });
     const wallMs = clock() - started;
     if (!__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(outFile)) {
         throw new Error(`Jest wrote no results (exit ${res.exitCode}): ${res.stderr.slice(-300)}`);
@@ -206248,11 +206569,39 @@ function mapStatus(s) {
 
 
 
+
+/** processEnv plus the command's own env assignments and node flags. */
+function commandEnv(base, command) {
+    if (!command)
+        return base;
+    const env = { ...base, ...command.env };
+    if (command.nodeOptions.length > 0) {
+        const own = command.nodeOptions.join(" ");
+        env.NODE_OPTIONS = env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ${own}` : own;
+    }
+    return env;
+}
+function realRoot(root) {
+    try {
+        return __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_realpathSync__(root);
+    }
+    catch {
+        return __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(root);
+    }
+}
+/** The config's rootDir, absolute: Jest resolves `<rootDir>` and relative paths against it. */
+function configRootDir(user) {
+    return __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(user.file), String(user.config.rootDir ?? "."));
+}
 function defaultRecorderDir() {
     return __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_dirname__(__WEBPACK_EXTERNAL_MODULE_node_url_da953c0c_fileURLToPath__(import.meta.url)), "..", "..", "jest-recorder", "build");
 }
-async function createJestDriver(o) {
-    const user = await loadUserJestConfig(o.root);
+async function createJestDriver(given) {
+    // Jest reports real paths; a root reached through a symlink would make every path look
+    // outside the project.
+    const o = { ...given, root: realRoot(given.root) };
+    const processEnv = commandEnv(o.processEnv, o.command);
+    const user = await loadUserJestConfig(o.root, o.command?.config ?? null, processEnv);
     const recorderDir = o.recorderDir ?? defaultRecorderDir();
     const write = (name, files, record) => writeJestConfig({
         root: o.root,
@@ -206262,9 +206611,16 @@ async function createJestDriver(o) {
         recorderEnv: record ? __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(recorderDir, "environment.js") : null,
         name,
     });
-    const base = { root: o.root, workDir: o.workDir, jestBin: o.jestBin, processEnv: o.processEnv };
+    const base = {
+        root: o.root,
+        workDir: o.workDir,
+        jestBin: o.jestBin,
+        processEnv,
+        reporter: __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(recorderDir, "reporter.js"),
+    };
     return {
-        config: user.config,
+        config: { ...user.config, rootDir: configRootDir(user) },
+        configFile: user.file,
         async listTests() {
             return listTests({ ...base, configPath: write("jest.full.config.cjs", null, false) }, o.exec);
         },
@@ -206280,7 +206636,8 @@ async function createJestDriver(o) {
                     baseEnv: resolveBaseEnvironment(o.root, user),
                 }
                 : null;
-            return runJest({ ...base, configPath, recording }, o.exec, o.clock, {
+            const extraArgs = o.command?.args ?? [];
+            return runJest({ ...base, extraArgs, configPath, recording }, o.exec, o.clock, {
                 enabled: opts.retry,
                 configFor: (retryFiles) => write("jest.retry.config.cjs", retryFiles, opts.record),
             });
@@ -206475,118 +206832,8 @@ function buildProof(mode, commit, baseline, sel, actuallyReused) {
     };
 }
 //# sourceMappingURL=report.js.map
-;// ./.dist-build/packages/runner/src/orchestrator.js
-// runOnce: one CI ONCE step from envKey to receipt. Every path that is not certain ends in a
-// full run; any exception runs the user's own test command (PLAN §6.10).
+;// ./.dist-build/packages/runner/src/decide.js
 
-
-
-
-
-
-
-
-/** Runs one CI ONCE step. Writes receipt.md, report.json and proof.json into opts.outDir. */
-async function runOnce(opts, rawDeps) {
-    const clock = rawDeps.clock ?? (() => performance.now());
-    const rawLog = rawDeps.log;
-    const log = typeof rawLog === "function" ? rawLog : (m) => rawLog.info(m);
-    let deps = { ...rawDeps, clock, log, repo: rawDeps.repo ?? createRepoView(opts.root) };
-    const started = clock();
-    const rate = opts.ratePerMinute === undefined ? LINUX_RATE_USD_PER_MIN : opts.ratePerMinute;
-    let baseline = null;
-    let testFiles = [];
-    let out;
-    try {
-        const envKey = deps.core.computeEnvKey(deps.env, SCHEMA_VERSION);
-        const note = await loadBaseline(opts, deps, envKey).then((r) => {
-            baseline = r.baseline;
-            return r.note;
-        });
-        const jest = typeof rawDeps.jest === "function"
-            ? await rawDeps.jest()
-            : (rawDeps.jest ??
-                (await createJestDriver({
-                    root: opts.root,
-                    workDir: __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, ".ci-once"),
-                    jestBin: opts.jestBin,
-                    processEnv: deps.processEnv,
-                    exec: deps.exec,
-                    clock,
-                })));
-        if (!rawDeps.repo)
-            deps = { ...deps, repo: createRepoView(opts.root, { jestConfig: jest.config }) };
-        const unsupported = detectUnsupported({
-            packageJson: readJson(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, "package.json")),
-            jestConfig: jest.config,
-            testCommand: opts.testCommand,
-            pnpmWorkspace: __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, "pnpm-workspace.yaml")),
-        });
-        if (unsupported)
-            throw new UnsupportedConfigError(unsupported);
-        testFiles = await jest.listTests();
-        out = await decide(opts, deps, jest, envKey, baseline, testFiles, note);
-        if (note === UNREADABLE) {
-            // PLAN §6.10: a corrupt baseline or unknown schema is a fall-back (everything ran, and
-            // the receipt says why). A missing baseline on a first run is a normal full run.
-            out = {
-                ...out,
-                fellBack: true,
-                reason: out.reason.includes(UNREADABLE) ? out.reason : `${UNREADABLE}; ${out.reason}`,
-            };
-        }
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const reason = err instanceof UnsupportedConfigError
-            ? `unsupported setup: ${msg}`
-            : `internal error: ${msg}`;
-        deps.log(`CI ONCE: ${reason}; running the full test command`);
-        out = await fallback(opts, deps, reason);
-    }
-    const wallMs = deps.clock() - started;
-    const b = baseline;
-    const report = buildReport({
-        mode: opts.mode,
-        fellBack: out.fellBack,
-        reason: out.reason,
-        testFiles,
-        fresh: out.fresh,
-        reused: out.reused,
-        baseline: b,
-        wallMs,
-        escapes: out.escapes,
-        sampled: out.sampled,
-        selectionMs: out.sel?.selectionMs ?? 0,
-        passed: out.passed,
-        ratePerMinute: rate,
-    });
-    const wouldReuseFiles = out.reused.length === 0 ? (out.sel?.reuse.map((r) => r.file) ?? []) : [];
-    const wouldReuseMs = wouldReuseFiles.reduce((n, f) => n + (b?.testFiles[f]?.durationMs ?? 0), 0);
-    const receipt = renderReceipt({
-        report,
-        wouldReuse: wouldReuseFiles.length,
-        baselineAge: b ? ageOf(b.createdAt, deps.now()) : null,
-        ratePerMinute: rate,
-        suggestEnforce: opts.mode === "shadow" &&
-            !out.fellBack &&
-            shouldSuggestEnforce(b?.shadow ?? null, deps.now(), out.escapes),
-        enforceEstimateMs: wouldReuseFiles.length > 0
-            ? Math.max(0, wallMs - wouldReuseMs * parallelFactor(wallMs, out.fresh))
-            : null,
-        flakyFiles: out.flaky,
-        warnings: out.warnings,
-    });
-    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_mkdirSync__(opts.outDir, { recursive: true });
-    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "receipt.md"), receipt);
-    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-    const proof = buildProof(opts.mode, opts.commit, b, out.sel, out.reused.length > 0);
-    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "proof.json"), `${JSON.stringify(proof, null, 2)}\n`);
-    return { report, receipt };
-}
-function readJson(file) {
-    return __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(file) ? JSON.parse(__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__(file, "utf8")) : null;
-}
 const UNREADABLE = "baseline unreadable";
 async function loadBaseline(opts, deps, envKey) {
     try {
@@ -206744,7 +206991,7 @@ async function fallback(opts, deps, reason) {
     try {
         const res = await deps.exec(opts.testCommand, [], {
             cwd: opts.root,
-            env: deps.processEnv,
+            env: deps.rawProcessEnv ?? deps.processEnv,
             shell: true,
             inherit: true,
         });
@@ -206765,6 +207012,155 @@ async function fallback(opts, deps, reason) {
         fellBack: true,
         warnings: [],
     };
+}
+//# sourceMappingURL=decide.js.map
+;// ./.dist-build/packages/runner/src/orchestrator.js
+// runOnce: one CI ONCE step from envKey to receipt. Every path that is not certain ends in a
+// full run; any exception runs the user's own test command (PLAN §6.10).
+
+
+
+
+
+
+
+
+
+/** Runs one CI ONCE step. Writes receipt.md, report.json and proof.json into opts.outDir. */
+async function runOnce(given, rawDeps) {
+    let opts = { ...given, root: realRoot(given.root) };
+    const clock = rawDeps.clock ?? (() => performance.now());
+    const rawLog = rawDeps.log;
+    const log = typeof rawLog === "function" ? rawLog : (m) => rawLog.info(m);
+    let deps = {
+        ...rawDeps,
+        clock,
+        log,
+        repo: rawDeps.repo ?? createRepoView(opts.root),
+        rawProcessEnv: rawDeps.processEnv,
+    };
+    const started = clock();
+    const rate = opts.ratePerMinute === undefined ? LINUX_RATE_USD_PER_MIN : opts.ratePerMinute;
+    let baseline = null;
+    let testFiles = [];
+    let coverage = false;
+    let out;
+    try {
+        const pkg = readJson(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, "package.json"));
+        const parsed = parseTestCommand(opts.testCommand, scriptsOf(pkg));
+        if (!parsed.ok)
+            throw new UnsupportedConfigError(parsed.reason);
+        const command = parsed.command;
+        // Selection and recording compare env values as the tests see them, including the
+        // command's own assignments (`TZ=UTC jest`). The driver applies them itself, so it gets
+        // the raw env.
+        deps = { ...deps, processEnv: commandEnv(rawDeps.processEnv, command) };
+        // The command's flags and env are part of the environment: results recorded with one flag
+        // set are never reused under another.
+        const envKey = deps.core.computeEnvKey({ ...deps.env, jestCommand: command.signature }, SCHEMA_VERSION);
+        const note = await loadBaseline(opts, deps, envKey).then((r) => {
+            baseline = r.baseline;
+            return r.note;
+        });
+        const jest = typeof rawDeps.jest === "function"
+            ? await rawDeps.jest(command)
+            : (rawDeps.jest ??
+                (await createJestDriver({
+                    root: opts.root,
+                    workDir: __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, ".ci-once"),
+                    jestBin: opts.jestBin,
+                    processEnv: rawDeps.processEnv,
+                    exec: deps.exec,
+                    clock,
+                    command,
+                })));
+        if (!rawDeps.repo)
+            deps = { ...deps, repo: createRepoView(opts.root, { jestConfig: jest.config }) };
+        // A config file under any name is a global input (the default patterns only know
+        // jest.config.*).
+        const configRel = jest.configFile ? __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__(opts.root, jest.configFile) : "";
+        if (configRel && !configRel.startsWith("..") && !__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_isAbsolute__(configRel))
+            opts = { ...opts, extraGlobalPatterns: [...opts.extraGlobalPatterns, toPosix(configRel)] };
+        const unsupported = detectUnsupported({
+            packageJson: pkg,
+            jestConfig: jest.config,
+            pnpmWorkspace: __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.root, "pnpm-workspace.yaml")),
+            coverage: command.coverage,
+        });
+        if (unsupported)
+            throw new UnsupportedConfigError(unsupported);
+        coverage = command.coverage || jest.config?.collectCoverage === true;
+        testFiles = await jest.listTests();
+        out = await decide(opts, deps, jest, envKey, baseline, testFiles, note);
+        if (note === UNREADABLE) {
+            // PLAN §6.10: a corrupt baseline or unknown schema is a fall-back (everything ran, and
+            // the receipt says why). A missing baseline on a first run is a normal full run.
+            out = {
+                ...out,
+                fellBack: true,
+                reason: out.reason.includes(UNREADABLE) ? out.reason : `${UNREADABLE}; ${out.reason}`,
+            };
+        }
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const reason = err instanceof UnsupportedConfigError
+            ? `unsupported setup: ${msg}`
+            : `internal error: ${msg}`;
+        deps.log(`CI ONCE: ${reason}; running the full test command`);
+        out = await fallback(opts, deps, reason);
+    }
+    if (coverage && out.reused.length > 0)
+        out.warnings.push("Coverage covers only the test files that ran; reused files add none. Upload coverage from full runs (pushes to the default branch).");
+    const wallMs = deps.clock() - started;
+    const b = baseline;
+    const report = buildReport({
+        mode: opts.mode,
+        fellBack: out.fellBack,
+        reason: out.reason,
+        testFiles,
+        fresh: out.fresh,
+        reused: out.reused,
+        baseline: b,
+        wallMs,
+        escapes: out.escapes,
+        sampled: out.sampled,
+        selectionMs: out.sel?.selectionMs ?? 0,
+        passed: out.passed,
+        ratePerMinute: rate,
+    });
+    const wouldReuseFiles = out.reused.length === 0 ? (out.sel?.reuse.map((r) => r.file) ?? []) : [];
+    const wouldReuseMs = wouldReuseFiles.reduce((n, f) => n + (b?.testFiles[f]?.durationMs ?? 0), 0);
+    const receipt = renderReceipt({
+        report,
+        wouldReuse: wouldReuseFiles.length,
+        baselineAge: b ? ageOf(b.createdAt, deps.now()) : null,
+        ratePerMinute: rate,
+        suggestEnforce: opts.mode === "shadow" &&
+            !out.fellBack &&
+            shouldSuggestEnforce(b?.shadow ?? null, deps.now(), out.escapes),
+        enforceEstimateMs: wouldReuseFiles.length > 0
+            ? Math.max(0, wallMs - wouldReuseMs * parallelFactor(wallMs, out.fresh))
+            : null,
+        flakyFiles: out.flaky,
+        warnings: out.warnings,
+    });
+    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_mkdirSync__(opts.outDir, { recursive: true });
+    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "receipt.md"), receipt);
+    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+    const proof = buildProof(opts.mode, opts.commit, b, out.sel, out.reused.length > 0);
+    __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_writeFileSync__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(opts.outDir, "proof.json"), `${JSON.stringify(proof, null, 2)}\n`);
+    return { report, receipt };
+}
+function scriptsOf(pkg) {
+    const scripts = pkg?.scripts;
+    return scripts && typeof scripts === "object" ? scripts : null;
+}
+function toPosix(p) {
+    return p.split(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_sep__).join("/");
+}
+function readJson(file) {
+    return __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_existsSync__(file) ? JSON.parse(__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_readFileSync__(file, "utf8")) : null;
 }
 //# sourceMappingURL=orchestrator.js.map
 ;// ./.dist-build/packages/runner/src/index.js
@@ -206794,7 +207190,7 @@ async function runSelected(a) {
         core: src_core,
         store: makeStore(token),
         exec: spawnExec,
-        jest: () => createJestDriver({
+        jest: (command) => createJestDriver({
             root: a.root,
             workDir: a.outDir,
             jestBin: a.jestBin,
@@ -206802,6 +207198,7 @@ async function runSelected(a) {
             exec: spawnExec,
             clock,
             recorderDir,
+            command,
         }),
         // No `repo` here: the runner builds its own view with the Jest config loaded, so files
         // the config references (setupFiles and similar) count as global inputs.

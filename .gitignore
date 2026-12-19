@@ -6,3 +6,6 @@ coverage/
 # dist/ is committed on purpose: JavaScript actions run from the bundle.
 packages/jest-recorder/build/
 .dist-build/
+
+# Rendered video files (rebuild with python3 docs/video/render.py)
+docs/video/out/

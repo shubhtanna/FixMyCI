@@ -290,10 +290,54 @@ describe("runOnce", () => {
     const s = setup(selection([], []));
     fs.writeFileSync(
       path.join(s.root, "package.json"),
-      JSON.stringify({ workspaces: ["packages/*"] }),
+      JSON.stringify({ scripts: { test: "jest" }, workspaces: ["packages/*"] }),
     );
     const { report } = await runOnce(s.opts, s.deps);
     expect(report.fellBack).toBe(true);
     expect(report.reason).toMatch(/^unsupported setup: .*workspaces/);
+  });
+
+  it("a test command it cannot reproduce falls back with the fix in the reason", async () => {
+    const s = setup(selection([], FILES));
+    fs.writeFileSync(
+      path.join(s.root, "package.json"),
+      JSON.stringify({ scripts: { test: "eslint . && jest" } }),
+    );
+    const { report } = await runOnce(s.opts, s.deps);
+    expect(report.fellBack).toBe(true);
+    expect(report.reason).toMatch(/^unsupported setup: .*test-command/);
+    expect(s.jestCalls).toEqual([]);
+    expect(s.execCalls).toEqual(["npm test"]);
+  });
+
+  it("keys baselines by the command's flags and hands the parsed command to the driver", async () => {
+    const s = setup(selection([], FILES));
+    fs.writeFileSync(
+      path.join(s.root, "package.json"),
+      JSON.stringify({ scripts: { test: "TZ=UTC jest --coverage" } }),
+    );
+    const keyed: unknown[] = [];
+    let given: unknown = null;
+    const driver = s.deps.jest;
+    const deps = {
+      ...s.deps,
+      core: {
+        ...s.deps.core,
+        computeEnvKey: (env: unknown) => {
+          keyed.push(env);
+          return "env1";
+        },
+      },
+      jest: async (command: unknown) => {
+        given = command;
+        return driver;
+      },
+    };
+    await s.store.save("env1", baseline());
+    const { report, receipt } = await runOnce(s.opts, deps);
+    expect(JSON.stringify(keyed[0])).toContain("--coverage");
+    expect(given).toMatchObject({ args: ["--coverage"], env: { TZ: "UTC" }, coverage: true });
+    expect(report.testFiles.reused).toBe(3);
+    expect(receipt).toMatch(/Coverage covers only the test files that ran/);
   });
 });

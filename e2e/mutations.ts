@@ -299,8 +299,8 @@ export const MUTATIONS: Mutation[] = [
     "sh-sku-pattern",
     `${SH}validate.ts`,
     "/^[A-Z]{3}-\\d{4}$/",
-    "/^[A-Z]{2,3}-\\d{4}$/",
-    "two-letter SKUs accepted",
+    "/^[A-Za-z]{3}-\\d{4}$/",
+    "lowercase SKUs accepted",
   ),
   m(
     "shared-return",

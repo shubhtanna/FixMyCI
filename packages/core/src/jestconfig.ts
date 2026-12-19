@@ -50,12 +50,15 @@ export function jestConfigReferencedFiles(
     for (const x of c.configs)
       if (x && typeof x === "object") collect(x as Record<string, unknown>, raw);
   } else collect(c, raw);
+  // Jest resolves `<rootDir>` and relative paths against the config's rootDir, which differs
+  // from the project root when the config lives in a subfolder.
+  const base = typeof c.rootDir === "string" && path.isAbsolute(c.rootDir) ? c.rootDir : root;
   const found = new Set<string>();
   for (const r of raw) {
-    let p = r.replace(/<rootDir>/g, root);
+    let p = r.replace(/<rootDir>/g, base);
     if (!path.isAbsolute(p)) {
       if (!p.startsWith(".")) continue; // a package name: covered by the lockfile
-      p = path.resolve(root, p);
+      p = path.resolve(base, p);
     }
     const rel = path.relative(root, p).split(path.sep).join("/");
     if (rel.startsWith("..") || path.isAbsolute(rel) || isIgnoredPath(rel)) continue;

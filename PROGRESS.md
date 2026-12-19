@@ -102,3 +102,100 @@ Built against the shared contract (`packages/core/src/contract.ts`). Each agent'
 - Local integration (`npm run test:integration`): first push gave a full recorded run, "would reuse 0 of 60, escapes 0", and a baseline saved. A corrupt baseline then gave a full run with the correct job result. The runner now also reports `fell-back=true` for that case.
 
 **After integration:** `npm run check` passes: typecheck, lint, format, and 172 unit tests with 1 skipped (the opt-in integration test).
+
+## Phase 8: proof of safety, the mutation audit (2026-12-19)
+
+**Built by a sub-agent:** `e2e/mutations.ts` (61 breaking mutations, 31 harmless changes) and `e2e/mutation-audit.ts`, run with `npm run audit:mutations`. Results are in `e2e/results/mutation-audit.{md,json}`.
+
+**Method:**
+
+- One trusted `full` baseline. Then each mutation is applied, one at a time, to a temp copy of `demo/orange`, and CI ONCE runs in `shadow` mode: the runner's real `runOnce` with a local folder store, which does selection plus the full run.
+- A **miss** is a test that fails in the full run, inside a file that selection would have reused.
+- The audit asserts three things: every mutation fails at least one test, every harmless change fails none, and there are 0 misses.
+- Speed settings, which change timing only: `ORANGE_INTEGRITY_ROUNDS=20` and `--maxWorkers=4`.
+
+**Result** (run on 2026-12-19, 10:26–10:37 UTC, Node 22.23.5):
+
+| Measure                                                | Result                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| Breaking mutations (each fails at least one test)      | 61                                                         |
+| Failing tests caught (sum over mutations)              | 475                                                        |
+| **Misses**                                             | **0** (the runner's `escapes` is also 0 on every mutation) |
+| Shadow runs that fell back                             | 0                                                          |
+| Harmless changes                                       | 31, with 0 failing tests                                   |
+| Average share of test files reused on harmless changes | 88.0% (from 16 to 59 of 60 per change)                     |
+
+**Mutations by category:** 22 comparison flips (feature1 10, feature2 7, feature3 5), 11 shared-helper return values, 5 JSON fixture corruptions, 5 snapshot-affecting changes, 4 env-default changes, 6 removed or un-exported functions, 4 in test-support, 4 in test files.
+
+**Corrected during the run:** one mutation (`sh-sku-pattern`) broke no test, so it was replaced. That was an audit gap, not a miss.
+
+**Why harmless reuse is not 100%:** a comment in a shared helper changes the bytes many files load, so those files rerun. Reuse compares content, not meaning.
+
+**Exit check:** passes. 61 mutations (at least 50 required), **0 misses**.
+
+## Phase 6–7 on GitHub (2026-12-19, in progress)
+
+The plan's separate sandbox repo was replaced by `.github/workflows/orange.yml`, which runs the real Action (`uses: ./`) on `demo/orange` inside this repo. This removes gate G2. First run on GitHub (pull request #4, shadow mode, no baseline yet): Orange's full suite passed (291 passed, 5 skipped), the CI ONCE step took 4 m 40 s, and the `ci-once-proof` artifact uploaded. Baselines save only on a push to the default branch, so the Orange day sequence waits until the default branch is `main`.
+
+## v1-ready: real-world test commands and a local Action harness (2026-12-19)
+
+**Built:** zero-config detection of real test commands (`jest --coverage --verbose`, `--config` in any folder, `jest.config.ts/.mjs/.mts/.cts`, env prefixes such as `cross-env TZ=UTC jest`, `node <flags> jest.js`), with the command's flags and env part of the baseline key (`packages/core/src/jest-command.ts`, `packages/runner/src/decide.ts`). Also `e2e/local-action.mjs`, which runs the bundled Action on a local folder with a simulated GitHub environment, and `e2e/replay.mjs` for the Phase 9 replay (not yet run).
+
+**Checks**
+
+- `npm run check`: 183 tests pass, 1 skipped (opt-in integration). `dist/` rebuilt; the build is byte-for-byte reproducible.
+- Mutation audit rerun on this code (Node 26.8.1): 61 mutations, 475 failing tests caught, **0 misses**, harmless reuse 88.0%.
+- Local trial of `dist/index.js` on a fresh copy of Orange (`e2e/local-action.mjs`, local cache, this machine):
+
+| Event and mode                                         | Files run | Reused | Exit | Wall-clock |
+| ------------------------------------------------------ | --------- | ------ | ---- | ---------- |
+| push, shadow (records the baseline)                    | 60        | 0      | 0    | 87.9 s     |
+| pull_request, enforce, comment added to `coupons.ts`   | 8         | 52     | 0    | 11.2 s     |
+| pull_request, enforce, breaking change in `coupons.ts` | 8         | 52     | 1    | 11.2 s     |
+
+The breaking change failed the job, as it must. Escapes were 0 in every run.
+
+## v1 readiness: real-world test commands (2026-12-19)
+
+**Why:** a survey of 7 single-package Jest repositories (class-validator, class-transformer, tsyringe, react-hook-form, immutable-js, swr, ts-jest) found that only `swr` (plain `jest`) would have been selected for; every other test script fell back. Real scripts use `--coverage --verbose`, `--config <path>`, `-c=jest.config.ts`, `.mjs` configs and env prefixes.
+
+**Built:**
+
+- `packages/core/src/jest-command.ts`: `parseTestCommand` follows `npm test` / `yarn x` / `pnpm x` into `package.json` scripts, accepts env prefixes (`TZ=UTC jest`, `cross-env`), `node <flags> .../jest.js`, `--config`/`-c`, and flags that do not change which tests run. It refuses (full run, with the reason and the fix) compound scripts, `pre`/`post` script hooks, test path arguments, `-t`, `--shard`, `-u`, `--env`, `--reporters` and anything unknown.
+- The command's signature is part of the envKey: results recorded under one flag set are never reused under another. A config file under any name is a global input.
+- `packages/runner/src/jest-config.ts`: `.ts`, `.mts`, `.cts` and `.mjs` configs (and ESM `.js`) load through the user's own `jest-config` `readInitialOptions`, in the generated config too. Config `rootDir` is honoured for `<rootDir>` in referenced files.
+- Paths: the project root is resolved to its real path. A workspace reached through a symlink (macOS `/var` → `/private/var`) made Jest's real paths look outside the project and selected nothing.
+- Enforce receipts warn that coverage covers only the files that ran.
+- `orchestrator.ts` split into `orchestrator.ts` (214 lines) and `decide.ts` (235 lines).
+
+**Checks:** `npm run check` passes (183 unit tests). `npm run test:fixtures` passes (35 tests, including 4 new ones that drive real Jest 30 with `jest.config.ts`, `jest.config.mjs`, an ESM `jest.config.js`, a `--config` file in a subfolder with its own `rootDir`, `--coverage` and an env prefix).
+
+**Mutation audit rerun on the new code** (2026-12-19 11:18 UTC, Node 26.8.1, macOS): 61 breaking mutations, 475 failing tests caught, **0 misses**, 31 harmless changes with 0 failing tests, **88.0%** average reuse on harmless changes. Same as the Phase 8 run. (A first rerun showed 0.0% reuse: the audit harness passed its own repo view built from the symlinked temp path. The Action does not pass one. Fixed in the harness.)
+
+**class-validator** (MIT, Jest 29.7, ts-jest, 15 test files, 806 tests, test script `jest --coverage --verbose`; local run of the bundled Action, Node 26.8.1): before this change it fell back ("test script is not plain jest"). After: a push recorded a baseline (15 files, 806 tests, 6.8 s step); an unchanged pull request in shadow mode reported "would reuse 15 of 15"; a pull request in enforce mode with a change to `src/decorator/string/IsEmail.ts` ran 13 of 15 files (12 that load it, plus 1 sampled check) and reused 2, escapes 0.
+
+## Phase 9: real-world validation (2026-12-19)
+
+**Project:** `typestack/class-validator` (MIT; Jest 29 and ts-jest; 15 test files, 747–806 tests). See DECISIONS D9. It is far smaller than the plan's 2–10 minute target.
+
+**Method:** a baseline at commit `6095639`, then a replay of the next 30 first-parent commits of `develop` through the real runner. Each commit gets one `runOnce`, in shadow mode with `trusted: true`: a recorded full run, selection against the parent's baseline, escapes counted, and a new baseline saved. `npm ci` reran only when the lockfile or `package.json` changed (18 times). The run used `npm run build:recorder && npx vitest run -c e2e/vitest.realworld.config.ts`. Results are in `e2e/results/realworld-replay.{md,json}`.
+
+**Result** (Node 22, 4 shared cores, so timings are indicative):
+
+| Measure                                              | Result                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Commits replayed / skipped                           | 30 / 0                                                                         |
+| **Misses**                                           | **0** (escapes 0, fallbacks 0)                                                 |
+| Average share of test files enforce mode would reuse | 16.9%                                                                          |
+| Commits that would reuse every file                  | 4 (README, changelog, dependabot config)                                       |
+| Commits forced to a full run by a global input       | 20 (17 lockfile, 1 `package.json`, 1 workflow, 1 `tsconfig.spec.json`)         |
+| Full-run wall-clock, all commits                     | 236.5 s measured                                                               |
+| Enforce-mode time, all commits                       | about 204.4 s (**estimate**, optimistic: it ignores Jest and ts-jest start-up) |
+
+**Honest reading:**
+
+- 0 misses is weak evidence here: no commit in the window had a failing test. The Phase 8 mutation audit remains the strong safety proof.
+- Reuse is low for this project. Most of its tests import the `src/index.ts` barrel, which loads every module, and dependency-bot lockfile bumps dominate its history.
+- These numbers are not used for savings claims. All findings are in `docs/LIMITATIONS.md` under "Real-world replay findings".
+
+**Exit check:** partly met. Replayed 30 commits with 0 misses, and recorded reuse, time and incompatibilities. Not met: the suite size (2–10 minutes).

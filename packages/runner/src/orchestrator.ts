@@ -6,20 +6,23 @@ import {
   type Baseline,
   type CoreApi,
   type EnvInfo,
-  type JestFileResult,
   type Mode,
   type RepoView,
   type RunReport,
   SCHEMA_VERSION,
-  type Selection,
 } from "../../core/src/contract.js";
-import { createRepoView, detectUnsupported } from "../../core/src/index.js";
-import { createJestDriver, type JestDriver } from "./driver.js";
+import {
+  createRepoView,
+  detectUnsupported,
+  type JestCommand,
+  parseTestCommand,
+} from "../../core/src/index.js";
+import { type Ctx, decide, fallback, loadBaseline, type Outcome, UNREADABLE } from "./decide.js";
+import { commandEnv, createJestDriver, type JestDriver, realRoot } from "./driver.js";
 import type { ExecFn } from "./exec.js";
 import { UnsupportedConfigError } from "./jest-config.js";
-import type { JestRunOutcome } from "./jest-run.js";
 import { ageOf, LINUX_RATE_USD_PER_MIN, renderReceipt, shouldSuggestEnforce } from "./receipt.js";
-import { buildProof, buildReport, parallelFactor, topReason } from "./report.js";
+import { buildProof, buildReport, parallelFactor } from "./report.js";
 import type { BaselineStore } from "./store.js";
 
 export interface RunOptions {
@@ -46,7 +49,7 @@ export interface RunDeps {
   store: BaselineStore;
   exec: ExecFn;
   /** Defaults to the real driver (generated configs + spawned Jest). */
-  jest?: JestDriver | (() => Promise<JestDriver>);
+  jest?: JestDriver | ((command: JestCommand) => Promise<JestDriver>);
   /** Defaults to core's createRepoView over opts.root. */
   repo?: RepoView;
   env: EnvInfo;
@@ -57,68 +60,77 @@ export interface RunDeps {
   log: ((msg: string) => void) | { info: (msg: string) => void };
 }
 
-interface Ctx extends Omit<RunDeps, "jest" | "repo" | "clock" | "log"> {
-  repo: RepoView;
-  clock: () => number;
-  log: (msg: string) => void;
-}
-
-interface Outcome {
-  fresh: JestFileResult[];
-  passed: boolean;
-  reused: string[];
-  sel: Selection | null;
-  escapes: number;
-  sampled: number;
-  reason: string;
-  flaky: string[];
-  fellBack: boolean;
-  warnings: string[];
-}
-
 export interface RunResult {
   report: RunReport;
   receipt: string; // markdown for the job summary / PR comment
 }
 
 /** Runs one CI ONCE step. Writes receipt.md, report.json and proof.json into opts.outDir. */
-export async function runOnce(opts: RunOptions, rawDeps: RunDeps): Promise<RunResult> {
+export async function runOnce(given: RunOptions, rawDeps: RunDeps): Promise<RunResult> {
+  let opts: RunOptions = { ...given, root: realRoot(given.root) };
   const clock = rawDeps.clock ?? (() => performance.now());
   const rawLog = rawDeps.log;
   const log = typeof rawLog === "function" ? rawLog : (m: string) => rawLog.info(m);
-  let deps: Ctx = { ...rawDeps, clock, log, repo: rawDeps.repo ?? createRepoView(opts.root) };
+  let deps: Ctx = {
+    ...rawDeps,
+    clock,
+    log,
+    repo: rawDeps.repo ?? createRepoView(opts.root),
+    rawProcessEnv: rawDeps.processEnv,
+  };
   const started = clock();
   const rate = opts.ratePerMinute === undefined ? LINUX_RATE_USD_PER_MIN : opts.ratePerMinute;
   let baseline: Baseline | null = null;
   let testFiles: string[] = [];
+  let coverage = false;
   let out: Outcome;
   try {
-    const envKey = deps.core.computeEnvKey(deps.env, SCHEMA_VERSION);
+    const pkg = readJson(path.join(opts.root, "package.json"));
+    const parsed = parseTestCommand(opts.testCommand, scriptsOf(pkg));
+    if (!parsed.ok) throw new UnsupportedConfigError(parsed.reason);
+    const command = parsed.command;
+    // Selection and recording compare env values as the tests see them, including the
+    // command's own assignments (`TZ=UTC jest`). The driver applies them itself, so it gets
+    // the raw env.
+    deps = { ...deps, processEnv: commandEnv(rawDeps.processEnv, command) };
+    // The command's flags and env are part of the environment: results recorded with one flag
+    // set are never reused under another.
+    const envKey = deps.core.computeEnvKey(
+      { ...deps.env, jestCommand: command.signature },
+      SCHEMA_VERSION,
+    );
     const note = await loadBaseline(opts, deps, envKey).then((r) => {
       baseline = r.baseline;
       return r.note;
     });
     const jest =
       typeof rawDeps.jest === "function"
-        ? await rawDeps.jest()
+        ? await rawDeps.jest(command)
         : (rawDeps.jest ??
           (await createJestDriver({
             root: opts.root,
             workDir: path.join(opts.root, ".ci-once"),
             jestBin: opts.jestBin,
-            processEnv: deps.processEnv,
+            processEnv: rawDeps.processEnv,
             exec: deps.exec,
             clock,
+            command,
           })));
     if (!rawDeps.repo)
       deps = { ...deps, repo: createRepoView(opts.root, { jestConfig: jest.config }) };
+    // A config file under any name is a global input (the default patterns only know
+    // jest.config.*).
+    const configRel = jest.configFile ? path.relative(opts.root, jest.configFile) : "";
+    if (configRel && !configRel.startsWith("..") && !path.isAbsolute(configRel))
+      opts = { ...opts, extraGlobalPatterns: [...opts.extraGlobalPatterns, toPosix(configRel)] };
     const unsupported = detectUnsupported({
-      packageJson: readJson(path.join(opts.root, "package.json")),
+      packageJson: pkg,
       jestConfig: jest.config,
-      testCommand: opts.testCommand,
       pnpmWorkspace: fs.existsSync(path.join(opts.root, "pnpm-workspace.yaml")),
+      coverage: command.coverage,
     });
     if (unsupported) throw new UnsupportedConfigError(unsupported);
+    coverage = command.coverage || jest.config?.collectCoverage === true;
     testFiles = await jest.listTests();
     out = await decide(opts, deps, jest, envKey, baseline, testFiles, note);
     if (note === UNREADABLE) {
@@ -139,6 +151,10 @@ export async function runOnce(opts: RunOptions, rawDeps: RunDeps): Promise<RunRe
     deps.log(`CI ONCE: ${reason}; running the full test command`);
     out = await fallback(opts, deps, reason);
   }
+  if (coverage && out.reused.length > 0)
+    out.warnings.push(
+      "Coverage covers only the test files that ran; reused files add none. Upload coverage from full runs (pushes to the default branch).",
+    );
   const wallMs = deps.clock() - started;
   const b = baseline as Baseline | null;
   const report = buildReport({
@@ -182,213 +198,15 @@ export async function runOnce(opts: RunOptions, rawDeps: RunDeps): Promise<RunRe
   return { report, receipt };
 }
 
+function scriptsOf(pkg: unknown): Record<string, unknown> | null {
+  const scripts = (pkg as { scripts?: unknown } | null)?.scripts;
+  return scripts && typeof scripts === "object" ? (scripts as Record<string, unknown>) : null;
+}
+
+function toPosix(p: string): string {
+  return p.split(path.sep).join("/");
+}
+
 function readJson(file: string): unknown {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
-}
-
-const UNREADABLE = "baseline unreadable";
-
-async function loadBaseline(
-  opts: RunOptions,
-  deps: Ctx,
-  envKey: string,
-): Promise<{ baseline: Baseline | null; note: string }> {
-  try {
-    const stored = await deps.store.load(envKey);
-    if (!stored)
-      return { baseline: null, note: "no baseline for this environment yet (first run)" };
-    return { baseline: deps.core.parseBaseline(stored.baseline), note: "" };
-  } catch (err) {
-    deps.log(`CI ONCE: baseline unreadable (${String(err)}); treating as none`);
-    void opts;
-    return { baseline: null, note: UNREADABLE };
-  }
-}
-
-async function decide(
-  opts: RunOptions,
-  deps: Ctx,
-  jest: JestDriver,
-  envKey: string,
-  baseline: Baseline | null,
-  testFiles: string[],
-  note: string,
-): Promise<Outcome> {
-  const select = (sampleRate: number): Selection | null =>
-    baseline
-      ? deps.core.select({
-          baseline,
-          repo: deps.repo,
-          testFiles,
-          envKey,
-          processEnv: deps.processEnv,
-          extraGlobalPatterns: opts.extraGlobalPatterns,
-          now: deps.now(),
-          sampleRate,
-          sampleSeed: opts.commit,
-        })
-      : null;
-
-  // Full-run modes: trusted push (B7), forced, full, shadow, audit. Shadow and audit also
-  // compute what selection would have done and count escapes.
-  if (opts.trusted || opts.forceFull || opts.mode !== "enforce") {
-    const run = await jest.run(null, { record: opts.trusted, retry: opts.trusted });
-    const compare = opts.mode === "shadow" || opts.mode === "audit";
-    const sel = compare ? select(0) : null;
-    const escapes = sel ? countEscapes(sel, run.results) : 0;
-    const passed = jobPassed(run, testFiles);
-    const warnings: string[] = [];
-    if (escapes > 0 && (opts.mode === "audit" || opts.trusted)) await deps.store.invalidate(envKey);
-    if (opts.trusted && passed && escapes === 0) {
-      const w = await saveBaseline(opts, deps, envKey, baseline, run);
-      if (w) warnings.push(w);
-    }
-    const why = opts.trusted
-      ? "push to the default branch always runs everything and records a new baseline"
-      : opts.forceFull
-        ? "full run requested (label or [ci full])"
-        : opts.mode === "full"
-          ? "mode: full"
-          : topReason(sel, note || "no baseline");
-    const loud =
-      escapes > 0
-        ? `ESCAPE: ${escapes} test file(s) failed that selection would have reused; baseline invalidated. `
-        : "";
-    return {
-      fresh: run.results,
-      passed,
-      reused: [],
-      sel,
-      escapes,
-      sampled: 0,
-      reason: loud + why,
-      flaky: run.flakyFiles,
-      fellBack: false,
-      warnings,
-    };
-  }
-
-  // Enforce.
-  const sel = select(opts.sampleRate ?? 0.05);
-  if (!sel || sel.fullRunReason) {
-    const run = await jest.run(null, { record: false, retry: false });
-    return {
-      fresh: run.results,
-      passed: jobPassed(run, testFiles),
-      reused: [],
-      sel,
-      escapes: 0,
-      sampled: 0,
-      reason: sel?.fullRunReason ?? note,
-      flaky: [],
-      fellBack: false,
-      warnings: [],
-    };
-  }
-  const runFiles = sel.run.map((r) => r.file);
-  const sampledFiles = sel.run.filter((r) => r.reason.kind === "sampled").map((r) => r.file);
-  const run: JestRunOutcome =
-    runFiles.length > 0
-      ? await jest.run(runFiles, { record: false, retry: false })
-      : { results: [], exitCode: 0, wallMs: 0, flakyFiles: [], records: [] };
-  const missing = runFiles.filter((f) => !run.results.some((r) => r.file === f));
-  if (missing.length > 0)
-    throw new Error(`Jest did not run selected files: ${missing.slice(0, 3).join(", ")}`);
-  const mismatches = sampledFiles.filter((f) => {
-    const fresh = run.results.find((r) => r.file === f);
-    return fresh?.status !== baseline?.testFiles[f]?.status;
-  });
-  if (mismatches.length > 0) {
-    // A4: a reusable file did not reproduce its recorded result. Nothing reused can be trusted.
-    await deps.store.invalidate(envKey);
-    const reason = `sampled reuse mismatch in ${mismatches.join(", ")}; baseline invalidated and the full suite ran`;
-    deps.log(`CI ONCE: ${reason}`);
-    const fb = await fallback(opts, deps, reason);
-    return { ...fb, escapes: mismatches.length, sampled: sampledFiles.length, sel };
-  }
-  return {
-    fresh: run.results,
-    passed: jobPassed(run, runFiles),
-    reused: sel.reuse.map((r) => r.file),
-    sel,
-    escapes: 0,
-    sampled: sampledFiles.length,
-    reason: topReason(sel, note),
-    flaky: [],
-    fellBack: false,
-    warnings: [],
-  };
-}
-
-/** Files selection would have reused whose fresh full-run result is a failure. */
-export function countEscapes(sel: Selection, results: JestFileResult[]): number {
-  const failed = new Set(results.filter((r) => r.status === "failed").map((r) => r.file));
-  return sel.reuse.filter((r) => failed.has(r.file)).length;
-}
-
-/** Green only if Jest exited 0, nothing failed, and every expected file produced a result. */
-function jobPassed(run: JestRunOutcome, expected: string[]): boolean {
-  const seen = new Set(run.results.map((r) => r.file));
-  return (
-    run.exitCode === 0 &&
-    run.results.every((r) => r.status !== "failed") &&
-    expected.every((f) => seen.has(f))
-  );
-}
-
-async function saveBaseline(
-  opts: RunOptions,
-  deps: Ctx,
-  envKey: string,
-  previous: Baseline | null,
-  run: JestRunOutcome,
-): Promise<string | null> {
-  const now = deps.now();
-  const built = deps.core.buildBaseline({
-    previous,
-    repo: deps.repo,
-    repoName: opts.repoName,
-    commit: opts.commit,
-    env: deps.env,
-    envKey,
-    records: run.records,
-    results: run.results,
-    flakyFiles: run.flakyFiles,
-    reused: [],
-    processEnv: deps.processEnv,
-    now,
-  });
-  const prev = previous?.shadow;
-  const isShadow = opts.mode === "shadow" ? 1 : 0;
-  const shadow = prev
-    ? { firstRunAt: prev.firstRunAt, runs: prev.runs + isShadow, escapes: prev.escapes }
-    : { firstRunAt: now.toISOString(), runs: isShadow, escapes: 0 };
-  return deps.store.save(envKey, { ...built, shadow });
-}
-
-async function fallback(opts: RunOptions, deps: Ctx, reason: string): Promise<Outcome> {
-  let passed = false;
-  try {
-    const res = await deps.exec(opts.testCommand, [], {
-      cwd: opts.root,
-      env: deps.processEnv,
-      shell: true,
-      inherit: true,
-    });
-    passed = res.exitCode === 0;
-  } catch (err) {
-    deps.log(`CI ONCE: test command could not start: ${String(err)}`);
-  }
-  return {
-    fresh: [],
-    passed,
-    reused: [],
-    sel: null,
-    escapes: 0,
-    sampled: 0,
-    reason,
-    flaky: [],
-    fellBack: true,
-    warnings: [],
-  };
 }
