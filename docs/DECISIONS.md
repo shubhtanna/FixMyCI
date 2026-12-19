@@ -65,3 +65,13 @@ The owner's add-ons are saved verbatim in `docs/PLAN-ADDONS.md`, with a map from
 - Jest configuration docs (`testEnvironment`, custom environments, `runtime`), read from `docs/Configuration.md` in the `jestjs/jest` repo on 2026-12-19 (jestjs.io is not reachable from the build environment).
 - Jest 30.5.2 source in `node_modules` (`jest-runtime` `compile()` uses `vm.compileFunction`; `FileCache` and `TransformCache`).
 - Node's documented built-in diagnostics channels (`net.client.socket`), confirmed by a local probe on Node 22.23.5.
+
+## D9. `gh ci-once`: a one-command installer as a gh extension (2026-12-19)
+
+**Decision:** ship the installer as a GitHub CLI extension written in plain ESM JavaScript (`gh-ci-once/`), with no dependencies and no build step.
+
+**Why:** `gh extension install <owner>/gh-ci-once` installs straight from a GitHub repo, with no npm account (gate G5 not needed) and no compile step, and `gh` already holds the user's auth for cloning, pushing and opening PRs. Node is already present wherever Jest runs. Plain JS is the one exception to "TypeScript strict", because an extension repo is executed as-is.
+
+**How it edits:** line by line, not by parsing and re-serialising YAML (no YAML library is on the allowed list, and re-serialising would drop the user's comments and formatting). It only replaces a step whose whole `run:` is one known Jest test command (`npm test`, `yarn test`, `pnpm test`, `npx jest` and variants, plus arguments); multi-command blocks are reported, never edited. It never commits to the default branch: changes go to `ci-once/install` and a pull request.
+
+**Distribution:** a `gh` extension must live in a repo named `gh-<name>` with the executable at its root. Until that repo exists (a repo-creation gate), install locally with `cd gh-ci-once && gh extension install .`.

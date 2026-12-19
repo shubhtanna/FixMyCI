@@ -37,6 +37,16 @@ No `with:` block is needed. CI ONCE detects Jest, your package manager, your tes
 
 For the first 7 days or 20 runs it works in **shadow mode**: it still runs your full suite, and its receipt tells you what it _would_ have reused and whether that would ever have been wrong ("escapes"). Your CI result does not change.
 
+Or let the GitHub CLI do it, in one command:
+
+```bash
+gh extension install shubhtanna/gh-ci-once   # once (until that repo exists: cd gh-ci-once && gh extension install .)
+gh ci-once init --pr                         # this repo: swap the test step, open a pull request
+gh ci-once init --all                        # every Jest repo you can push to: one pull request each
+```
+
+It only replaces a step whose `run:` is a plain Jest test command, keeps your comments and formatting, skips repos without Jest, and is safe to rerun (repos that have it, or have an open install PR, are skipped). Add `--dry-run` to see the plan first.
+
 ## Turn it on (one line)
 
 Once the receipt shows 0 escapes, add one line:
