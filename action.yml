@@ -26,7 +26,7 @@ inputs:
     required: false
     default: ""
   matrix:
-    description: "Pass ${{ toJSON(matrix) }} in matrix jobs so each matrix cell keeps its own baseline."
+    description: "In matrix jobs, pass the toJSON of the matrix context so each matrix cell keeps its own baseline (see README)."
     required: false
     default: ""
   comment:

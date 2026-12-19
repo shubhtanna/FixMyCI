@@ -102455,49 +102455,6 @@ async function runFull(exec, command, cwd, mode, reason, now = Date.now) {
     };
 }
 //# sourceMappingURL=failsafe.js.map
-;// ./.dist-build/src/inputs.js
-// Action inputs. All optional (B9). Pure parsing helpers plus a reader over @actions/core.
-
-function splitList(raw) {
-    return raw
-        .split(/[\n,]/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
-}
-function parseMatrix(raw) {
-    const text = raw.trim();
-    if (text === "" || text === "null")
-        return { matrix: {}, error: null };
-    try {
-        const v = JSON.parse(text);
-        if (v === null)
-            return { matrix: {}, error: null };
-        if (typeof v !== "object" || Array.isArray(v))
-            return { matrix: {}, error: "matrix input is not a JSON object" };
-        return { matrix: v, error: null };
-    }
-    catch {
-        return { matrix: {}, error: "matrix input is not valid JSON (pass the toJSON(matrix) expression)" };
-    }
-}
-function parseBool(raw) {
-    return ["true", "yes", "1", "on"].includes(raw.trim().toLowerCase());
-}
-function readInputs(get) {
-    const m = parseMatrix(get("matrix"));
-    return {
-        mode: parseMode(get("mode")),
-        testCommand: get("test-command"),
-        jestBin: get("jest-bin"),
-        workingDirectory: get("working-directory") || ".",
-        extraGlobalInputs: splitList(get("extra-global-inputs")),
-        matrix: m.matrix,
-        matrixError: m.error,
-        comment: parseBool(get("comment")),
-        githubToken: get("github-token"),
-    };
-}
-//# sourceMappingURL=inputs.js.map
 ;// ./node_modules/@actions/artifact/lib/internal/shared/config.js
 
 
@@ -195385,6 +195342,52 @@ async function publish(report, ctx) {
     }
 }
 //# sourceMappingURL=github.js.map
+;// ./.dist-build/src/inputs.js
+// Action inputs. All optional (B9). Pure parsing helpers plus a reader over @actions/core.
+
+function splitList(raw) {
+    return raw
+        .split(/[\n,]/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+}
+function parseMatrix(raw) {
+    const text = raw.trim();
+    if (text === "" || text === "null")
+        return { matrix: {}, error: null };
+    try {
+        const v = JSON.parse(text);
+        if (v === null)
+            return { matrix: {}, error: null };
+        if (typeof v !== "object" || Array.isArray(v))
+            return { matrix: {}, error: "matrix input is not a JSON object" };
+        return { matrix: v, error: null };
+    }
+    catch {
+        return {
+            matrix: {},
+            error: "matrix input is not valid JSON (pass the toJSON(matrix) expression)",
+        };
+    }
+}
+function parseBool(raw) {
+    return ["true", "yes", "1", "on"].includes(raw.trim().toLowerCase());
+}
+function readInputs(get) {
+    const m = parseMatrix(get("matrix"));
+    return {
+        mode: parseMode(get("mode")),
+        testCommand: get("test-command"),
+        jestBin: get("jest-bin"),
+        workingDirectory: get("working-directory") || ".",
+        extraGlobalInputs: splitList(get("extra-global-inputs")),
+        matrix: m.matrix,
+        matrixError: m.error,
+        comment: parseBool(get("comment")),
+        githubToken: get("github-token"),
+    };
+}
+//# sourceMappingURL=inputs.js.map
 ;// ./.dist-build/packages/core/src/contract.js
 // The interfaces between CI ONCE's parts. Written before the parallel build so core, runner
 // and Action could be built at the same time. Change a signature here only together with
@@ -206766,13 +206769,13 @@ async function fallback(opts, deps, reason) {
 //# sourceMappingURL=orchestrator.js.map
 ;// ./.dist-build/packages/runner/src/index.js
 // Public surface of the runner, used by the Action layer (src/).
-
-
-
-
-
-
 // Re-exported for the Action layer; the implementation lives in core.
+
+
+
+
+
+
 
 //# sourceMappingURL=index.js.map
 ;// ./.dist-build/src/runner-bridge.js
