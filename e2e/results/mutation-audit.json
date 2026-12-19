@@ -1,6 +1,11 @@
 {
+<<<<<<< Updated upstream
   "ranAt": "2026-12-19T10:37:07.003Z",
   "node": "22.23.5",
+=======
+  "ranAt": "2026-12-19T11:57:58.207Z",
+  "node": "26.8.1",
+>>>>>>> Stashed changes
   "selector": "packages/runner runOnce (shadow mode) + LocalFolderStore",
   "testFiles": 60,
   "rows": [
