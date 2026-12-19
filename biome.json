@@ -10,7 +10,8 @@
       "!.ci-once",
       "!**/*.snap",
       "!PLAN.md",
-      "!docs/PLAN-ADDONS.md", "!docs/PLAN-v3.md"
+      "!docs/PLAN-ADDONS.md",
+      "!docs/PLAN-v3.md"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
