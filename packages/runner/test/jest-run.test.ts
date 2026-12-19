@@ -105,6 +105,7 @@ describe("runJest retry", () => {
     configPath: "/c.cjs",
     processEnv: {},
     recording: null,
+    reporter: "/rec/reporter.js",
   };
   let t = 0;
   const clock = () => (t += 10);
@@ -124,6 +125,23 @@ describe("runJest retry", () => {
     expect(out.flakyFiles).toEqual(["b.test.ts"]);
     expect(out.exitCode).toBe(0);
     expect(out.results.every((r) => r.status === "passed")).toBe(true);
+  });
+
+  it("reads results through the reporter, never --json (it moves verbose console output to stderr)", async () => {
+    const seen: { args: string[]; env?: Record<string, string | undefined> }[] = [];
+    const exec: ExecFn = async (_cmd, args, opts) => {
+      seen.push({ args, env: opts?.env });
+      fs.writeFileSync(
+        path.join(work, "results.json"),
+        JSON.stringify({ testResults: [file("a.test.ts", "passed")] }),
+      );
+      return { exitCode: 0, stdout: "", stderr: "" };
+    };
+    await runJest(inv, exec, clock, { enabled: false, configFor: () => "" });
+    expect(seen[0]?.args).not.toContain("--json");
+    expect(seen[0]?.args).toContain("--reporters=default");
+    expect(seen[0]?.args).toContain("--reporters=/rec/reporter.js");
+    expect(seen[0]?.env?.CI_ONCE_RESULTS_FILE).toBe(path.join(work, "results.json"));
   });
 
   it("keeps a real failure failing", async () => {

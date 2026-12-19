@@ -94,7 +94,13 @@ export async function createJestDriver(given: DriverOptions): Promise<JestDriver
       recorderEnv: record ? path.join(recorderDir, "environment.js") : null,
       name,
     });
-  const base = { root: o.root, workDir: o.workDir, jestBin: o.jestBin, processEnv };
+  const base = {
+    root: o.root,
+    workDir: o.workDir,
+    jestBin: o.jestBin,
+    processEnv,
+    reporter: path.join(recorderDir, "reporter.js"),
+  };
   return {
     config: { ...user.config, rootDir: configRootDir(user) },
     configFile: user.file,

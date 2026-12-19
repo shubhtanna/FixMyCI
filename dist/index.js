@@ -206428,14 +206428,17 @@ async function runJestOnce(inv, exec, clock) {
     const outFile = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(inv.workDir, "results.json");
     __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_rmSync__(outFile, { force: true });
     const { program, args } = splitCommand(inv.jestBin);
-    const env = inv.recording ? recorderEnv(inv.processEnv, inv.root, inv.recording) : inv.processEnv;
+    const base = inv.recording
+        ? recorderEnv(inv.processEnv, inv.root, inv.recording)
+        : inv.processEnv;
+    const env = { ...base, CI_ONCE_RESULTS_FILE: outFile };
     const started = clock();
     const res = await exec(program, [
         ...args,
         ...(inv.extraArgs ?? []),
         "--ci",
-        "--json",
-        `--outputFile=${outFile}`,
+        "--reporters=default",
+        `--reporters=${inv.reporter}`,
         "-c",
         inv.configPath,
     ], { cwd: inv.root, env, inherit: true });
@@ -206608,7 +206611,13 @@ async function createJestDriver(given) {
         recorderEnv: record ? __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(recorderDir, "environment.js") : null,
         name,
     });
-    const base = { root: o.root, workDir: o.workDir, jestBin: o.jestBin, processEnv };
+    const base = {
+        root: o.root,
+        workDir: o.workDir,
+        jestBin: o.jestBin,
+        processEnv,
+        reporter: __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_join__(recorderDir, "reporter.js"),
+    };
     return {
         config: { ...user.config, rootDir: configRootDir(user) },
         configFile: user.file,

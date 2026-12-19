@@ -284,8 +284,9 @@ export async function loadRunner(): Promise<
     const passes: JestFileResult[][] = [];
     const exec = async (cmd: string, args: string[], o: any) => {
       const res = await runner.spawnExec(cmd, args, o);
+      // CI ONCE's runs write results through its reporter (CI_ONCE_RESULTS_FILE), not --json.
       const outArg = args.find((a) => a.startsWith("--outputFile="));
-      const out = outArg?.slice("--outputFile=".length);
+      const out = o?.env?.CI_ONCE_RESULTS_FILE ?? outArg?.slice("--outputFile=".length);
       if (out && fs.existsSync(out))
         passes.push(parseJestJson(root, JSON.parse(fs.readFileSync(out, "utf8"))));
       return res;

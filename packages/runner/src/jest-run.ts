@@ -25,6 +25,8 @@ export interface JestInvocation {
   configPath: string;
   processEnv: Record<string, string | undefined>;
   recording: RecordingSetup | null;
+  /** The recorder's reporter.js: writes results without `--json` (which changes stdout). */
+  reporter: string;
 }
 
 export interface JestPass {
@@ -63,7 +65,10 @@ export async function runJestOnce(
   const outFile = path.join(inv.workDir, "results.json");
   fs.rmSync(outFile, { force: true });
   const { program, args } = splitCommand(inv.jestBin);
-  const env = inv.recording ? recorderEnv(inv.processEnv, inv.root, inv.recording) : inv.processEnv;
+  const base = inv.recording
+    ? recorderEnv(inv.processEnv, inv.root, inv.recording)
+    : inv.processEnv;
+  const env = { ...base, CI_ONCE_RESULTS_FILE: outFile };
   const started = clock();
   const res = await exec(
     program,
@@ -71,8 +76,8 @@ export async function runJestOnce(
       ...args,
       ...(inv.extraArgs ?? []),
       "--ci",
-      "--json",
-      `--outputFile=${outFile}`,
+      "--reporters=default",
+      `--reporters=${inv.reporter}`,
       "-c",
       inv.configPath,
     ],
