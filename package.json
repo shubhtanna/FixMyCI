@@ -19,7 +19,8 @@
     "test:fixtures": "npm run build:recorder && vitest run -c vitest.fixtures.config.ts",
     "measure:overhead": "npm run build:recorder && vitest run -c vitest.measure.config.ts",
     "build:dist": "node scripts/build-dist.mjs",
-    "test:integration": "node scripts/build-dist.mjs && CI_ONCE_INTEGRATION=1 vitest run src/integration.local.test.ts"
+    "test:integration": "node scripts/build-dist.mjs && CI_ONCE_INTEGRATION=1 vitest run src/integration.local.test.ts",
+    "audit:mutations": "npm run build:recorder && vitest run -c e2e/vitest.audit.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
